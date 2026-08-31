@@ -1,0 +1,13 @@
+/build/
+/dist/
+
+__pycache__/
+.pytest_cache/
+*.egg-info/
+
+/.python-version
+/.env
+/.venv/
+/.cursor/
+
+*.py[cod]
