@@ -209,6 +209,43 @@ def test_load_plot_plaintext_for_article_title():
     assert plot_plaintext == "The narrator is bored."
 
 
+def test_load_plot_plaintext_strips_wikipedia_section_chrome_and_style():
+    """load_plot_plaintext_for_article_title omits headings, edit links, and style blocks."""
+
+    mock_session = mock.Mock()
+    mock_session.get.side_effect = [
+        _build_mock_response(
+            200,
+            {
+                "parse": {
+                    "sections": [
+                        {"index": "2", "line": "Plot"},
+                    ],
+                },
+            }),
+        _build_mock_response(
+            200,
+            {
+                "parse": {
+                    "text": {
+                        "*": (
+                            '<div class="mw-heading mw-heading2">'
+                            '<h2 id="Plot">Plot</h2>'
+                            '<span class="mw-editsection">[edit]</span>'
+                            '</div>'
+                            '<style>.hatnote{font-style:italic}</style>'
+                            '<p>Plain plot text.</p>'
+                        ),
+                    },
+                },
+            }),
+    ]
+
+    client = movie_keywords.wikipedia.WikipediaClient(session=mock_session)
+    plot_plaintext = client.load_plot_plaintext_for_article_title("Example (film)")
+    assert plot_plaintext == "Plain plot text."
+
+
 def test_load_plot_plaintext_for_article_title_none_title():
     """load_plot_plaintext_for_article_title returns None for a null title."""
 

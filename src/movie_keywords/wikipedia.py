@@ -30,12 +30,50 @@ query {{
 """.format(imdb_id=imdb_id)
 
 
+_SKIP_HTML_TAG_NAMES = frozenset(("style", "script"))
+
+
+def _build_class_tokens_from_html_attrs(attrs):
+    for attribute_name, attribute_value in attrs:
+        if attribute_name == "class":
+            return attribute_value.split()
+
+    return []
+
+
+def _should_skip_html_element(tag_name, attrs):
+    if tag_name in _SKIP_HTML_TAG_NAMES:
+        return True
+
+    class_tokens = _build_class_tokens_from_html_attrs(attrs)
+    if "mw-editsection" in class_tokens:
+        return True
+
+    for class_token in class_tokens:
+        if class_token == "mw-heading" or class_token.startswith("mw-heading"):
+            return True
+
+    return False
+
+
 class _HtmlToPlaintextParser(html.parser.HTMLParser):
     def __init__(self):
         super().__init__()
         self._parts = []
+        self._skip_tag_stack = []
+
+    def handle_starttag(self, tag, attrs):
+        if _should_skip_html_element(tag, attrs):
+            self._skip_tag_stack.append(tag)
+
+    def handle_endtag(self, tag):
+        if self._skip_tag_stack and self._skip_tag_stack[-1] == tag:
+            self._skip_tag_stack.pop()
 
     def handle_data(self, data):
+        if self._skip_tag_stack:
+            return
+
         self._parts.append(data)
 
     def get_plaintext(self):
@@ -84,10 +122,8 @@ class WikidataClient:
 
         graphql_query = _build_item_by_external_id_graphql_query(imdb_id)
         response = self._session.post(
-            movie_keywords.config.wikimedia.WIKIDATA_API_URL,
-            data={
-                "action": "wbgraphql",
-                "format": "json",
+            movie_keywords.config.wikimedia.WIKIDATA_WBGRAPHQL_API_URL,
+            json={
                 "query": graphql_query,
             },
             timeout=30)
