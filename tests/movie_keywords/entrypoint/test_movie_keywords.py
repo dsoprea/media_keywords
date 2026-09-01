@@ -22,6 +22,14 @@ def test_main_writes_pretty_json_to_stdout(
             "dual identity",
             "support group",
         ],
+        "wikipedia": {
+            "imdb_id": "tt0137523",
+            "imdb_url": "https://www.imdb.com/title/tt0137523/",
+            "wikidata_item_id": "Q190050",
+            "article_title": "Fight Club (film)",
+            "article_url": "https://en.wikipedia.org/wiki/Fight_Club_(film)",
+            "plot": "The narrator is bored.",
+        },
     }
     mock_tmdb_client_class.return_value = mock_tmdb_client
 
@@ -37,5 +45,13 @@ def test_main_writes_pretty_json_to_stdout(
             "dual identity",
             "support group",
         ],
+        "wikipedia": {
+            "imdb_id": "tt0137523",
+            "imdb_url": "https://www.imdb.com/title/tt0137523/",
+            "wikidata_item_id": "Q190050",
+            "article_title": "Fight Club (film)",
+            "article_url": "https://en.wikipedia.org/wiki/Fight_Club_(film)",
+            "plot": "The narrator is bored.",
+        },
     }
     mock_stdout_flush.assert_not_called()

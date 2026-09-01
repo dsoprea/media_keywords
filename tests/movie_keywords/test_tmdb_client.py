@@ -32,7 +32,66 @@ def test_build_keyword_names_from_keywords_payload():
 
 
 def test_load_movie_indexable_record(monkeypatch):
-    """load_movie_indexable_record combines movie info and keyword names."""
+    """load_movie_indexable_record combines movie info, keywords, and Wikipedia plot."""
+
+    class FakeMovies:
+        def __init__(self, tmdb_id):
+            self.tmdb_id = tmdb_id
+
+        def info(self):
+            return {
+                "title": "Fight Club",
+                "release_date": "1999-10-15",
+                "imdb_id": "0137523",
+            }
+
+        def keywords(self):
+            return {
+                "id": self.tmdb_id,
+                "keywords": [
+                    {"id": 825, "name": "support group"},
+                    {"id": 851, "name": "dual identity"},
+                ],
+            }
+
+    class FakeWikidataClient:
+        def load_english_wikipedia_sitelink_by_imdb_id(self, imdb_id):
+            return {
+                "wikidata_item_id": "Q190050",
+                "article_title": "Fight Club (film)",
+                "article_url": "https://en.wikipedia.org/wiki/Fight_Club_(film)",
+            }
+
+    class FakeWikipediaClient:
+        def load_plot_plaintext_for_article_title(self, article_title):
+            return "The narrator is bored."
+
+    monkeypatch.setattr(movie_keywords.tmdb_client.tmdbsimple, "Movies", FakeMovies)
+    client = movie_keywords.tmdb_client.TmdbClient(
+        api_key="test-key",
+        wikidata_client=FakeWikidataClient(),
+        wikipedia_client=FakeWikipediaClient())
+    record = client.load_movie_indexable_record(550)
+    assert record == {
+        "title": "Fight Club",
+        "year": 1999,
+        "keywords": [
+            "support group",
+            "dual identity",
+        ],
+        "wikipedia": {
+            "imdb_id": "tt0137523",
+            "imdb_url": "https://www.imdb.com/title/tt0137523/",
+            "wikidata_item_id": "Q190050",
+            "article_title": "Fight Club (film)",
+            "article_url": "https://en.wikipedia.org/wiki/Fight_Club_(film)",
+            "plot": "The narrator is bored.",
+        },
+    }
+
+
+def test_load_movie_indexable_record_no_imdb_id(monkeypatch):
+    """load_movie_indexable_record sets wikipedia null when TMDB omits imdb_id."""
 
     class FakeMovies:
         def __init__(self, tmdb_id):
@@ -47,23 +106,13 @@ def test_load_movie_indexable_record(monkeypatch):
         def keywords(self):
             return {
                 "id": self.tmdb_id,
-                "keywords": [
-                    {"id": 825, "name": "support group"},
-                    {"id": 851, "name": "dual identity"},
-                ],
+                "keywords": [],
             }
 
     monkeypatch.setattr(movie_keywords.tmdb_client.tmdbsimple, "Movies", FakeMovies)
     client = movie_keywords.tmdb_client.TmdbClient(api_key="test-key")
     record = client.load_movie_indexable_record(550)
-    assert record == {
-        "title": "Fight Club",
-        "year": 1999,
-        "keywords": [
-            "support group",
-            "dual identity",
-        ],
-    }
+    assert record["wikipedia"] is None
 
 
 def test_load_movie_indexable_record_missing_release_date(monkeypatch):

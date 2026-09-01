@@ -13,8 +13,8 @@ def build_argument_parser():
     parser = argparse.ArgumentParser(
         prog=movie_keywords.config.entrypoint.movie_keywords.PROG_NAME,
         description=(
-            "Retrieve title, release year, and keywords for a TMDB movie "
-            "and print them as pretty JSON"))
+            "Retrieve title, release year, keywords, and English Wikipedia plot "
+            "for a TMDB movie and print them as pretty JSON"))
 
     parser.add_argument(
         "tmdb_id",
