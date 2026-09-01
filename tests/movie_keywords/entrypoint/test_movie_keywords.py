@@ -22,6 +22,13 @@ def test_main_writes_pretty_json_to_stdout(
             "dual identity",
             "support group",
         ],
+        "tags": [
+            "violence",
+            "identity",
+        ],
+        "themes": [
+            "fight club",
+        ],
         "wikipedia": {
             "imdb_id": "tt0137523",
             "imdb_url": "https://www.imdb.com/title/tt0137523/",
@@ -44,6 +51,13 @@ def test_main_writes_pretty_json_to_stdout(
         "keywords": [
             "dual identity",
             "support group",
+        ],
+        "tags": [
+            "violence",
+            "identity",
+        ],
+        "themes": [
+            "fight club",
         ],
         "wikipedia": {
             "imdb_id": "tt0137523",

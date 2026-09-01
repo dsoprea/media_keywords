@@ -4,7 +4,11 @@ import logging
 
 import tmdbsimple
 
+import movie_keywords.config.plot_tags
+import movie_keywords.config.plot_themes
 import movie_keywords.imdb_id
+import movie_keywords.plot_tags
+import movie_keywords.plot_themes
 import movie_keywords.wikipedia
 
 _LOGGER = logging.getLogger(__name__)
@@ -114,9 +118,9 @@ class TmdbClient:
         # Resolve Wikipedia plot via Wikidata when an IMDb ID is available.
 
         wikipedia_result = None
+        plot_plaintext = None
         if imdb_id is not None:
             sitelink = self._wikidata_client.load_english_wikipedia_sitelink_by_imdb_id(imdb_id)
-            plot_plaintext = None
             try:
                 article_title = sitelink["article_title"]
             except KeyError:
@@ -126,10 +130,33 @@ class TmdbClient:
                     article_title)
             wikipedia_result = build_wikipedia_result(imdb_id, sitelink, plot_plaintext)
 
+        # Extract plot-derived tags and themes when Wikipedia plot text is available.
+
+        tags = None
+        themes = None
+        if plot_plaintext is not None:
+            tag_score_pairs = movie_keywords.plot_tags.extract_tags_from_plot_plaintext(
+                plot_plaintext,
+                top_n=movie_keywords.config.plot_tags.DEFAULT_TOP_N)
+            tags = []
+
+            for tag_text, _tag_score in tag_score_pairs:
+                tags.append(tag_text)
+
+            theme_score_pairs = movie_keywords.plot_themes.extract_themes_from_plot_plaintext(
+                plot_plaintext,
+                top_n=movie_keywords.config.plot_themes.DEFAULT_TOP_N)
+            themes = []
+
+            for theme_text, _theme_score in theme_score_pairs:
+                themes.append(theme_text)
+
         record = {
             "title": title,
             "year": int(release_year),
             "keywords": keyword_names,
+            "tags": tags,
+            "themes": themes,
             "wikipedia": wikipedia_result,
         }
 

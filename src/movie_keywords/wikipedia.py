@@ -31,6 +31,8 @@ query {{
 
 
 _SKIP_HTML_TAG_NAMES = frozenset(("style", "script"))
+_BLOCK_BREAK_END_TAG_NAMES = frozenset(("p", "div", "li", "blockquote"))
+_LINE_BREAK_START_TAG_NAMES = frozenset(("br",))
 
 
 def _build_class_tokens_from_html_attrs(attrs):
@@ -65,10 +67,18 @@ class _HtmlToPlaintextParser(html.parser.HTMLParser):
     def handle_starttag(self, tag, attrs):
         if _should_skip_html_element(tag, attrs):
             self._skip_tag_stack.append(tag)
+            return
+
+        if tag in _LINE_BREAK_START_TAG_NAMES:
+            self._parts.append("\n")
 
     def handle_endtag(self, tag):
         if self._skip_tag_stack and self._skip_tag_stack[-1] == tag:
             self._skip_tag_stack.pop()
+            return
+
+        if tag in _BLOCK_BREAK_END_TAG_NAMES:
+            self._parts.append("\n\n")
 
     def handle_data(self, data):
         if self._skip_tag_stack:
@@ -80,11 +90,24 @@ class _HtmlToPlaintextParser(html.parser.HTMLParser):
         return "".join(self._parts)
 
 
+def _normalize_plot_plaintext(plaintext):
+    """Collapse intra-paragraph whitespace while preserving paragraph breaks."""
+
+    paragraph_texts = []
+
+    for paragraph_text in re.split(r"\n\s*\n+", plaintext):
+        normalized_paragraph_text = re.sub(r"\s+", " ", paragraph_text).strip()
+
+        if normalized_paragraph_text != "":
+            paragraph_texts.append(normalized_paragraph_text)
+
+    return "\n\n".join(paragraph_texts)
+
+
 def _strip_html_to_plaintext(html_fragment):
     parser = _HtmlToPlaintextParser()
     parser.feed(html_fragment)
-    collapsed = re.sub(r"\s+", " ", parser.get_plaintext()).strip()
-    return collapsed
+    return _normalize_plot_plaintext(parser.get_plaintext())
 
 
 def find_plot_section_index(sections):

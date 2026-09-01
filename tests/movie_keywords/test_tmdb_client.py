@@ -67,6 +67,19 @@ def test_load_movie_indexable_record(monkeypatch):
             return "The narrator is bored."
 
     monkeypatch.setattr(movie_keywords.tmdb_client.tmdbsimple, "Movies", FakeMovies)
+    monkeypatch.setattr(
+        movie_keywords.tmdb_client.movie_keywords.plot_tags,
+        "extract_tags_from_plot_plaintext",
+        lambda plot_plaintext, top_n: [
+            ("violence", 0.8),
+            ("identity", 0.7),
+        ])
+    monkeypatch.setattr(
+        movie_keywords.tmdb_client.movie_keywords.plot_themes,
+        "extract_themes_from_plot_plaintext",
+        lambda plot_plaintext, top_n: [
+            ("fight club", 0.9),
+        ])
     client = movie_keywords.tmdb_client.TmdbClient(
         api_key="test-key",
         wikidata_client=FakeWikidataClient(),
@@ -78,6 +91,13 @@ def test_load_movie_indexable_record(monkeypatch):
         "keywords": [
             "support group",
             "dual identity",
+        ],
+        "tags": [
+            "violence",
+            "identity",
+        ],
+        "themes": [
+            "fight club",
         ],
         "wikipedia": {
             "imdb_id": "tt0137523",
@@ -113,6 +133,8 @@ def test_load_movie_indexable_record_no_imdb_id(monkeypatch):
     client = movie_keywords.tmdb_client.TmdbClient(api_key="test-key")
     record = client.load_movie_indexable_record(550)
     assert record["wikipedia"] is None
+    assert record["tags"] is None
+    assert record["themes"] is None
 
 
 def test_load_movie_indexable_record_missing_release_date(monkeypatch):

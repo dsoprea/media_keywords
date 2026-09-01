@@ -246,6 +246,51 @@ def test_load_plot_plaintext_strips_wikipedia_section_chrome_and_style():
     assert plot_plaintext == "Plain plot text."
 
 
+def test_strip_html_to_plaintext_preserves_paragraph_breaks():
+    """_strip_html_to_plaintext keeps paragraph breaks from separate p elements."""
+
+    html_fragment = (
+        "<p>First paragraph.</p>"
+        "<p>Second paragraph.</p>")
+
+    plot_plaintext = movie_keywords.wikipedia._strip_html_to_plaintext(html_fragment)
+
+    assert plot_plaintext == "First paragraph.\n\nSecond paragraph."
+
+
+def test_load_plot_plaintext_for_article_title_preserves_paragraphs():
+    """load_plot_plaintext_for_article_title keeps paragraph breaks between p elements."""
+
+    mock_session = mock.Mock()
+    mock_session.get.side_effect = [
+        _build_mock_response(
+            200,
+            {
+                "parse": {
+                    "sections": [
+                        {"index": "2", "line": "Plot"},
+                    ],
+                },
+            }),
+        _build_mock_response(
+            200,
+            {
+                "parse": {
+                    "text": {
+                        "*": (
+                            "<p>First paragraph.</p>"
+                            "<p>Second paragraph.</p>"
+                        ),
+                    },
+                },
+            }),
+    ]
+
+    client = movie_keywords.wikipedia.WikipediaClient(session=mock_session)
+    plot_plaintext = client.load_plot_plaintext_for_article_title("Example (film)")
+    assert plot_plaintext == "First paragraph.\n\nSecond paragraph."
+
+
 def test_load_plot_plaintext_for_article_title_none_title():
     """load_plot_plaintext_for_article_title returns None for a null title."""
 
