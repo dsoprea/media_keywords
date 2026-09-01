@@ -17,6 +17,14 @@ Set a TMDB API key (see [TMDB API settings](https://www.themoviedb.org/settings/
 export TMDB_API_KEY=your_key_here
 ```
 
+### Docker
+
+```bash
+./script/build.sh
+export TMDB_API_KEY=your_key_here
+./script/run.sh 550
+```
+
 ## Usage
 
 ```bash

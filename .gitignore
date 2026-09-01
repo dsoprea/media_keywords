@@ -11,3 +11,4 @@ __pycache__/
 /.cursor/
 
 *.py[cod]
+/requirements.docker.txt
