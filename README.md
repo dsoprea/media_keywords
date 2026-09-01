@@ -17,8 +17,6 @@ Set a TMDB API key (see [TMDB API settings](https://www.themoviedb.org/settings/
 export TMDB_API_KEY=your_key_here
 ```
 
-A `.env` file in the project directory is loaded automatically.
-
 ## Usage
 
 ```bash

@@ -1,9 +1,5 @@
 import os
 
-import dotenv
-
 TMDB_API_KEY_ENVIRONMENT_VARIABLE_NAME = "TMDB_API_KEY"
-
-dotenv.load_dotenv()
 
 TMDB_API_KEY = os.environ[TMDB_API_KEY_ENVIRONMENT_VARIABLE_NAME]
