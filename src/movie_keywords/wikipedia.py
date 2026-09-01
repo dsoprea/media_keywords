@@ -1,14 +1,11 @@
 """Wikidata and English Wikipedia API clients for film article and plot resolution."""
 
 import html.parser
-import logging
 import re
 
 import requests
 
 import movie_keywords.config.wikimedia
-
-_LOGGER = logging.getLogger(__name__)
 
 _PLOT_SECTION_HEADINGS_CASEFOLDED = frozenset(
     heading.casefold()
@@ -152,19 +149,12 @@ class WikidataClient:
             timeout=30)
 
         if response.status_code != 200:
-            _LOGGER.warning(
-                "Wikidata wbgraphql returned status {status_code} for imdb_id={imdb_id}".format(
-                    status_code=response.status_code,
-                    imdb_id=imdb_id))
             return None
 
         response_json = response.json()
         try:
             item_by_external_id = response_json["data"]["itemByExternalId"]
         except KeyError:
-            _LOGGER.warning(
-                "Wikidata wbgraphql response missing data.itemByExternalId for imdb_id={imdb_id}".format(
-                    imdb_id=imdb_id))
             return None
 
         try:
@@ -198,10 +188,6 @@ class WikidataClient:
             timeout=30)
 
         if response.status_code != 200:
-            _LOGGER.warning(
-                "Wikidata wbgetentities returned status {status_code} for item_id={item_id}".format(
-                    status_code=response.status_code,
-                    item_id=wikidata_item_id))
             return None, None
 
         response_json = response.json()
@@ -272,10 +258,6 @@ class WikipediaClient:
             timeout=30)
 
         if sections_response.status_code != 200:
-            _LOGGER.warning(
-                "Wikipedia parse sections returned status {status_code} for page={page}".format(
-                    status_code=sections_response.status_code,
-                    page=article_title))
             return None
 
         sections_json = sections_response.json()
@@ -301,11 +283,6 @@ class WikipediaClient:
             timeout=30)
 
         if text_response.status_code != 200:
-            _LOGGER.warning(
-                "Wikipedia parse text returned status {status_code} for page={page} section={section}".format(
-                    status_code=text_response.status_code,
-                    page=article_title,
-                    section=plot_section_index))
             return None
 
         text_json = text_response.json()

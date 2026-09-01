@@ -1,7 +1,5 @@
 """TMDB API client for movie indexable keyword data."""
 
-import logging
-
 import tmdbsimple
 
 import movie_keywords.config.plot_tags
@@ -10,8 +8,6 @@ import movie_keywords.imdb_id
 import movie_keywords.plot_tags
 import movie_keywords.plot_themes
 import movie_keywords.wikipedia
-
-_LOGGER = logging.getLogger(__name__)
 
 
 def extract_release_year_from_date(release_date):
@@ -85,10 +81,8 @@ class TmdbClient:
         if wikipedia_client is None:
             self._wikipedia_client = movie_keywords.wikipedia.WikipediaClient()
 
-    def load_movie_indexable_record(self, tmdb_id):
-        """Load title, release year, keywords, and Wikipedia plot for one TMDB movie."""
-
-        # Fetch movie details and keywords from TMDB.
+    def load_tmdb_movie_data(self, tmdb_id):
+        """Load title, release year, keyword names, and IMDb ID from TMDB."""
 
         movie_client = tmdbsimple.Movies(tmdb_id)
         movie_info = movie_client.info()
@@ -106,8 +100,6 @@ class TmdbClient:
 
         keyword_names = build_keyword_names_from_keywords_payload(keywords_payload)
 
-        # Resolve IMDb ID from TMDB movie info when present.
-
         imdb_id = None
         try:
             imdb_id = movie_keywords.imdb_id.normalize_imdb_id_from_tmdb_value(
@@ -115,46 +107,81 @@ class TmdbClient:
         except KeyError:
             pass
 
-        # Resolve Wikipedia plot via Wikidata when an IMDb ID is available.
-
-        wikipedia_result = None
-        plot_plaintext = None
-        if imdb_id is not None:
-            sitelink = self._wikidata_client.load_english_wikipedia_sitelink_by_imdb_id(imdb_id)
-            try:
-                article_title = sitelink["article_title"]
-            except KeyError:
-                article_title = None
-            if article_title is not None:
-                plot_plaintext = self._wikipedia_client.load_plot_plaintext_for_article_title(
-                    article_title)
-            wikipedia_result = build_wikipedia_result(imdb_id, sitelink, plot_plaintext)
-
-        # Extract plot-derived tags and themes when Wikipedia plot text is available.
-
-        tags = None
-        themes = None
-        if plot_plaintext is not None:
-            tag_score_pairs = movie_keywords.plot_tags.extract_tags_from_plot_plaintext(
-                plot_plaintext,
-                top_n=movie_keywords.config.plot_tags.DEFAULT_TOP_N)
-            tags = []
-
-            for tag_text, _tag_score in tag_score_pairs:
-                tags.append(tag_text)
-
-            theme_score_pairs = movie_keywords.plot_themes.extract_themes_from_plot_plaintext(
-                plot_plaintext,
-                top_n=movie_keywords.config.plot_themes.DEFAULT_TOP_N)
-            themes = []
-
-            for theme_text, _theme_score in theme_score_pairs:
-                themes.append(theme_text)
-
-        record = {
+        return {
             "title": title,
             "year": int(release_year),
             "keywords": keyword_names,
+            "imdb_id": imdb_id,
+        }
+
+    def load_english_wikipedia_sitelink_by_imdb_id(self, imdb_id):
+        """Resolve Wikidata and en.wikipedia sitelink fields from an IMDb tt ID."""
+
+        return self._wikidata_client.load_english_wikipedia_sitelink_by_imdb_id(imdb_id)
+
+    def load_plot_plaintext_for_article_title(self, article_title):
+        """Load plot plaintext for an en.wikipedia article title."""
+
+        return self._wikipedia_client.load_plot_plaintext_for_article_title(article_title)
+
+    def load_plot_tag_texts(self, plot_plaintext):
+        """Return ranked plot tag strings extracted from Wikipedia plot plaintext."""
+
+        tag_score_pairs = movie_keywords.plot_tags.extract_tags_from_plot_plaintext(
+            plot_plaintext,
+            top_n=movie_keywords.config.plot_tags.DEFAULT_TOP_N)
+        tag_texts = []
+
+        for tag_text, _tag_score in tag_score_pairs:
+            tag_texts.append(tag_text)
+
+        return tag_texts
+
+    def load_plot_theme_texts(self, plot_plaintext):
+        """Return ranked plot theme phrase strings extracted from Wikipedia plot plaintext."""
+
+        theme_score_pairs = movie_keywords.plot_themes.extract_themes_from_plot_plaintext(
+            plot_plaintext,
+            top_n=movie_keywords.config.plot_themes.DEFAULT_TOP_N)
+        theme_texts = []
+
+        for theme_text, _theme_score in theme_score_pairs:
+            theme_texts.append(theme_text)
+
+        return theme_texts
+
+    def load_movie_indexable_record(self, tmdb_id):
+        """Load title, release year, keywords, and Wikipedia plot for one TMDB movie."""
+
+        movie_data = self.load_tmdb_movie_data(tmdb_id)
+
+        wikipedia_result = None
+        plot_plaintext = None
+        tags = None
+        themes = None
+        imdb_id = movie_data["imdb_id"]
+
+        if imdb_id is not None:
+            sitelink = self.load_english_wikipedia_sitelink_by_imdb_id(imdb_id)
+            article_title = None
+            try:
+                article_title = sitelink["article_title"]
+            except KeyError:
+                pass
+
+            if article_title is not None:
+                plot_plaintext = self.load_plot_plaintext_for_article_title(article_title)
+
+            wikipedia_result = build_wikipedia_result(imdb_id, sitelink, plot_plaintext)
+
+        if plot_plaintext is not None:
+            tags = self.load_plot_tag_texts(plot_plaintext)
+            themes = self.load_plot_theme_texts(plot_plaintext)
+
+        record = {
+            "title": movie_data["title"],
+            "year": movie_data["year"],
+            "keywords": movie_data["keywords"],
             "tags": tags,
             "themes": themes,
             "wikipedia": wikipedia_result,
