@@ -7,6 +7,7 @@ import movie_keywords.config.plot_tags
 import movie_keywords.config.plot_themes
 import movie_keywords.config.reference_vocabulary_tags
 import movie_keywords.plot_tags
+import movie_keywords.plot_topics
 
 _CONTRACTION_FRAGMENT_TAG_PATTERN = re.compile(
     r"^[a-z]{2,5}(?:n|t|re|ve|ll|d)$")
@@ -54,17 +55,25 @@ def _phrase_has_edge_stop_token(phrase_tokens):
 def _is_valid_theme_phrase(
         phrase_text,
         proper_noun_tokens,
-        pseudo_cue_records):
+        pseudo_cue_records,
+        minimum_phrase_token_count=None,
+        maximum_phrase_token_count=None):
     """Return True when phrase_text looks like a general theme phrase."""
 
     normalized_phrase_text = phrase_text.strip().lower()
     phrase_tokens = normalized_phrase_text.split()
     keyphrase_ngram_range = movie_keywords.config.plot_themes.KEYPHRASE_NGRAM_RANGE
 
-    if len(phrase_tokens) < keyphrase_ngram_range[0]:
+    if minimum_phrase_token_count is None:
+        minimum_phrase_token_count = keyphrase_ngram_range[0]
+
+    if maximum_phrase_token_count is None:
+        maximum_phrase_token_count = keyphrase_ngram_range[1]
+
+    if len(phrase_tokens) < minimum_phrase_token_count:
         return False
 
-    if len(phrase_tokens) > keyphrase_ngram_range[1]:
+    if len(phrase_tokens) > maximum_phrase_token_count:
         return False
 
     if normalized_phrase_text in movie_keywords.config.plot_themes.THEME_PHRASE_STOP_PHRASES:
@@ -105,7 +114,8 @@ def _is_valid_theme_phrase(
         if phrase_token in movie_keywords.config.plot_tags.PROFANITY_THEME_TAG_STOP_WORDS:
             return False
 
-        if len(phrase_token) <= 4 \
+        if len(phrase_tokens) == 1 \
+                and len(phrase_token) <= 4 \
                 and _CONTRACTION_FRAGMENT_TAG_PATTERN.match(phrase_token) is not None:
             return False
 
@@ -217,25 +227,6 @@ def finalize_theme_phrase_score_pairs(
         reverse=True)
 
     return deduped_phrase_score_pairs
-
-
-def resolve_tags_source_for_theme_tagging(tags_source):
-    """Return the embedded vocabulary source used for themes given a --tags value."""
-
-    if tags_source in movie_keywords.config.plot_themes.TAGS_SOURCE_FOR_THEME_TAGGING_BY_TAGS_SOURCE:
-        return movie_keywords.config.plot_themes.TAGS_SOURCE_FOR_THEME_TAGGING_BY_TAGS_SOURCE[
-            tags_source]
-
-    return tags_source
-
-
-def resolve_effective_theme_tags_source(tags_source, theme_tags_source=None):
-    """Return the tag source used for theme extraction."""
-
-    if theme_tags_source is None:
-        theme_tags_source = movie_keywords.config.plot_themes.DEFAULT_THEME_TAGS_SOURCE
-
-    return theme_tags_source
 
 
 def _spacy_pos_tag_unigram_is_valid(candidate_text, proper_noun_tokens):
@@ -702,88 +693,90 @@ def _extract_theme_phrase_score_pairs_dependent(
         movie_keywords.config.plot_themes.KEYPHRASE_NGRAM_RANGE)
 
 
-def extract_themes_from_plot_plaintext(
-        plot_plaintext,
-        theme_method,
-        score_threshold,
-        tags_source=movie_keywords.config.plot_themes.DEFAULT_TAGS_SOURCE,
-        theme_tags_source=movie_keywords.config.plot_themes.DEFAULT_THEME_TAGS_SOURCE):
-    """Extract theme phrases from Wikipedia plot plaintext."""
-
-    if theme_method not in movie_keywords.config.plot_themes.THEME_METHOD_CHOICES:
-        message = (
-            "unsupported theme_method={theme_method}; "
-            "expected one of {choices}".format(
-                theme_method=theme_method,
-                choices=", ".join(movie_keywords.config.plot_themes.THEME_METHOD_CHOICES)))
-        raise ValueError(message)
-
-    if tags_source not in movie_keywords.config.plot_themes.TAGS_SOURCE_CHOICES:
-        message = (
-            "unsupported tags_source={tags_source}; "
-            "expected one of {choices}".format(
-                tags_source=tags_source,
-                choices=", ".join(movie_keywords.config.plot_themes.TAGS_SOURCE_CHOICES)))
-        raise ValueError(message)
-
-    if theme_tags_source not in movie_keywords.config.plot_themes.TAGS_SOURCE_CHOICES:
-        message = (
-            "unsupported theme_tags_source={theme_tags_source}; "
-            "expected one of {choices}".format(
-                theme_tags_source=theme_tags_source,
-                choices=", ".join(movie_keywords.config.plot_themes.TAGS_SOURCE_CHOICES)))
-        raise ValueError(message)
-
-    pseudo_cue_records = movie_keywords.plot_tags.build_pseudo_cue_records_from_plot_plaintext(
-        plot_plaintext)
-    tagging_paragraph_texts = \
-        movie_keywords.plot_tags.build_tagging_paragraph_texts_from_pseudo_cue_records(
-            pseudo_cue_records)
-    document_chunks = movie_keywords.plot_tags.build_document_chunks_from_pseudo_cue_records(
-        pseudo_cue_records,
-        movie_keywords.config.plot_tags.DEFAULT_PARAGRAPHS_PER_CHUNK)
-
-    if len(document_chunks) == 0:
-        return []
-
-    proper_noun_tokens = movie_keywords.plot_tags.collect_proper_noun_tokens_from_pseudo_cue_records(
-        pseudo_cue_records)
-    effective_theme_tags_source = resolve_effective_theme_tags_source(
-        tags_source,
-        theme_tags_source)
-
-    if effective_theme_tags_source == "ngrams":
-        if theme_method == "keybert":
-            phrase_score_pairs = _extract_theme_phrase_score_pairs_keybert(
-                pseudo_cue_records,
-                tagging_paragraph_texts,
-                document_chunks,
-                proper_noun_tokens)
-        else:
-            phrase_score_pairs = _extract_theme_phrase_score_pairs_dependent(
-                pseudo_cue_records,
-                document_chunks,
-                proper_noun_tokens)
-    elif effective_theme_tags_source == \
-            movie_keywords.config.plot_themes.POS_TAGGING_AND_NOUN_PHRASES_SPACY_TAGS_SOURCE:
-        phrase_score_pairs = \
-            extract_pos_tagging_and_noun_phrases_spacy_tag_score_pairs_from_plot_plaintext(
-                plot_plaintext,
-                top_n=movie_keywords.config.plot_themes.INTERNAL_EXTRACTION_CAP)
-    else:
-        phrase_score_pairs = _extract_theme_phrase_score_pairs_embedded_vocabulary(
-            document_chunks,
-            effective_theme_tags_source)
-
-    finalize_tags_source = effective_theme_tags_source
-
-    if effective_theme_tags_source == \
-            movie_keywords.config.plot_themes.POS_TAGGING_AND_NOUN_PHRASES_SPACY_TAGS_SOURCE:
-        finalize_tags_source = "ngrams"
-
-    return finalize_theme_phrase_score_pairs(
+def select_theme_phrase_score_pairs_for_target_count(
         phrase_score_pairs,
         score_threshold,
         proper_noun_tokens,
         pseudo_cue_records,
-        finalize_tags_source)
+        minimum_theme_count=movie_keywords.config.plot_themes.DEFAULT_THEME_TARGET_MIN_COUNT,
+        maximum_theme_count=movie_keywords.config.plot_themes.DEFAULT_THEME_MAX_COUNT):
+    """Return validated theme phrases targeting minimum_theme_count through maximum_theme_count."""
+
+    validated_phrase_score_pairs = []
+
+    for phrase_text, phrase_score in phrase_score_pairs:
+        if _is_valid_theme_phrase(
+                phrase_text,
+                proper_noun_tokens,
+                pseudo_cue_records):
+            validated_phrase_score_pairs.append((phrase_text, phrase_score))
+
+    deduped_phrase_score_pairs = _drop_subsumed_phrases(validated_phrase_score_pairs)
+    deduped_phrase_score_pairs.sort(
+        key=lambda phrase_score_pair: phrase_score_pair[1],
+        reverse=True)
+    above_threshold_phrase_score_pairs = []
+    below_threshold_phrase_score_pairs = []
+
+    for phrase_text, phrase_score in deduped_phrase_score_pairs:
+        if phrase_score >= score_threshold:
+            above_threshold_phrase_score_pairs.append((phrase_text, phrase_score))
+        else:
+            below_threshold_phrase_score_pairs.append((phrase_text, phrase_score))
+
+    selected_phrase_score_pairs = \
+        above_threshold_phrase_score_pairs[:maximum_theme_count]
+
+    if len(selected_phrase_score_pairs) < minimum_theme_count:
+
+        for below_threshold_phrase_score_pair in below_threshold_phrase_score_pairs:
+            if len(selected_phrase_score_pairs) >= minimum_theme_count:
+                break
+
+            selected_phrase_score_pairs.append(below_threshold_phrase_score_pair)
+
+        selected_phrase_score_pairs = \
+            selected_phrase_score_pairs[:maximum_theme_count]
+
+    return selected_phrase_score_pairs
+
+
+def extract_themes_from_topic_score_pairs(
+        topic_score_pairs,
+        score_threshold,
+        proper_noun_tokens,
+        pseudo_cue_records):
+    """Return theme phrases filtered and validated from plot topic score pairs."""
+
+    return select_theme_phrase_score_pairs_for_target_count(
+        topic_score_pairs,
+        score_threshold,
+        proper_noun_tokens,
+        pseudo_cue_records)
+
+
+def extract_themes_from_plot_plaintext(
+        plot_plaintext,
+        score_threshold,
+        topic_score_pairs=None):
+    """Extract theme phrases from plot topics and Wikipedia plot validation context."""
+
+    pseudo_cue_records = movie_keywords.plot_tags.build_pseudo_cue_records_from_plot_plaintext(
+        plot_plaintext)
+
+    if len(pseudo_cue_records) == 0:
+        return []
+
+    proper_noun_tokens = movie_keywords.plot_tags.collect_proper_noun_tokens_from_pseudo_cue_records(
+        pseudo_cue_records)
+
+    if topic_score_pairs is None:
+        topic_score_pairs = movie_keywords.plot_topics.extract_topics_from_plot_plaintext(
+            plot_plaintext,
+            top_n=movie_keywords.config.plot_themes.INTERNAL_EXTRACTION_CAP)
+
+    return extract_themes_from_topic_score_pairs(
+        topic_score_pairs,
+        score_threshold,
+        proper_noun_tokens,
+        pseudo_cue_records)

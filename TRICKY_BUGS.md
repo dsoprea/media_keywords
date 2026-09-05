@@ -2,6 +2,34 @@
 
 Debugging notes for failures caused by external APIs, formats, or tooling—not ordinary logic bugs in this repo.
 
+## Plot topic n-grams align only after sklearn stop-word removal
+
+**Symptom:** `topics` includes phrases like `idea mind tragic`, `secrets use dream`, or `mind tragic past` on short Wikipedia plots (e.g. *Inception*).
+
+**Root cause:** `CountVectorizer` n-gram candidates use `stop_words="english"`, which removes words such as `into`, `the`, and `of` before building n-grams. Tokens that are not adjacent in the plot (`idea` … `mind` … `tragic`) become consecutive in the vectorizer vocabulary.
+
+**Why it was tricky:** Each candidate token still passes spaCy POS checks (`idea`, `mind`, and `tragic` are all nouns/adjectives), so validation looked correct even though the phrase never appears in the source text.
+
+**Fix:** Require topic phrases to match a contiguous token sequence in the plot (`phrase_tokens_are_contiguous_in_plot_tokens` in `plot_topics.py`); strip leading possessives from noun chunks; reject edge stop tokens and the weak token `use`.
+
+**Prevention:** Unit test that fails stop-word-stripped false n-grams; spot-check short plots for cross-clause glue phrases.
+
+**References:** scikit-learn `CountVectorizer` `stop_words`; `plot_topics.py`.
+
+## Plot topic candidates from sliding n-grams and partial noun chunks
+
+**Symptom:** Topics look like plot-summary fragments (`crime dynasty transfers`, `nameless insomniac office`, `beautiful stranger`, `math savant`) even after contiguous-token filtering.
+
+**Root cause:** (1) scikit-learn `CountVectorizer` n-grams slide across whole sentences and survive contiguity checks (`dynasty transfers control` is literally in the text). (2) spaCy noun chunks can be long or mis-headed; taking the full 2–3 token window from the chunk start yields casting descriptors instead of thematic heads.
+
+**Why it was tricky:** Each fragment is a real substring with valid POS tags; only the *span selection* (sliding window vs syntactic head, character role vs theme) is wrong.
+
+**Fix:** Build topic candidates only from spaCy noun chunks, emitting 2–3 token phrases anchored on the chunk head; drop the CountVectorizer supplement; reject plot-summary verb lemmas and descriptor/role-shaped phrases; split hyphenated tokens for contiguity matching.
+
+**Prevention:** Head-anchored noun-chunk unit test; spot-check for casting phrases and verb-stuffed trigrams on short plots.
+
+**References:** spaCy `noun_chunks`; `plot_topics.py`.
+
 ## Wikipedia plot parse embeds TemplateStyles and section chrome as text
 
 **Symptom:** `wikipedia.plot` starts with `Plot[edit]` and CSS like `.mw-parser-output .hatnote{...}` before the real synopsis.
@@ -57,3 +85,29 @@ Debugging notes for failures caused by external APIs, formats, or tooling—not 
 **Prevention:** Integration-style theme tests with realistic KeyBERT score magnitudes (`0.1`–`0.25`); spot-check `themes` length on Fight Club (`550`) after threshold changes.
 
 **References:** `tests/movie_keywords/test_plot_themes.py` (`test_finalize_theme_phrase_score_pairs_keeps_realistic_keybert_scores`).
+
+## Themes equal topics or miss the 5–10 target at default threshold
+
+**Symptom:** `themes` is identical to `topics`, or far above/below the intended 5–10 themes, after wiring themes to derive from topic score pairs.
+
+**Root cause:** Two coupled issues. First, `MIN_PARAGRAPH_DOCUMENT_FREQUENCY = 2` in topic CountVectorizer on typical Wikipedia plots (~7–8 paragraphs) yielded only a handful of topic candidates, so no threshold could produce 5–10 themes. Second, `DEFAULT_THEME_SCORE_THRESHOLD = 0.01` let nearly every topic through (themes ≈ topics), while a higher threshold alone on a full topic pool returned dozens of themes per film.
+
+**Why it was tricky:** Threshold tuning on the old sparse topic pool suggested thresholds around `0.12`–`0.35`; after relaxing `min_df` to `1`, KeyBERT topic scores for bigram/trigrams on prose plots often land near `0.25`–`0.45`, so a single static threshold cannot hit 5–10 across films without a cap and minimum backfill.
+
+**Fix:** Set `MIN_PARAGRAPH_DOCUMENT_FREQUENCY = 1` (`config/plot_topics.py`); default `DEFAULT_THEME_SCORE_THRESHOLD = 0.39`; add `DEFAULT_THEME_TARGET_MIN_COUNT = 5` and `DEFAULT_THEME_MAX_COUNT = 10` with `select_theme_phrase_score_pairs_for_target_count` (cap at 10, backfill to 5 from below-threshold validated topics when needed).
+
+**Prevention:** Spot-check `themes` length on Inception (`272`) and a long-plot title after threshold changes; unit tests for cap and minimum backfill in `test_plot_themes.py`.
+
+**References:** `config/plot_themes.py`, `plot_themes.py`, `plot_topics.py`.
+
+## Topics and themes empty on medium-length plots with two KeyBERT chunks
+
+**Symptom:** `derived_tags` is populated but `topics` and `themes` are `[]` on films whose Wikipedia plot splits into exactly two KeyBERT document chunks (e.g. TMDB `272`, Batman Begins).
+
+**Root cause:** `MIN_CHUNK_TOPIC_OCCURRENCES = 2` required a topic to appear in both chunks, but the guard only lowered the requirement when `len(document_chunks) < 2`. With exactly two chunks, no topic could satisfy `min_chunk_occurrences = 2` after merge.
+
+**Fix:** Use `len(document_chunks) <= min_chunk_occurrences` before resetting `min_chunk_occurrences` to `1` in `plot_topics.py`.
+
+**Prevention:** Unit test `test_extract_topics_from_plot_plaintext_returns_topics_when_plot_has_two_chunks`; spot-check TMDB `272` after topic merge changes.
+
+**References:** `plot_topics.py`, `tests/movie_keywords/test_plot_topics.py`.

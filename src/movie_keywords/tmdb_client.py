@@ -4,9 +4,11 @@ import tmdbsimple
 
 import movie_keywords.config.plot_tags
 import movie_keywords.config.plot_themes
+import movie_keywords.config.plot_topics
 import movie_keywords.imdb_id
 import movie_keywords.plot_tags
 import movie_keywords.plot_themes
+import movie_keywords.plot_topics
 import movie_keywords.wikipedia
 
 
@@ -152,32 +154,45 @@ class TmdbClient:
         return movie_keywords.plot_tags.build_distilled_plot_tag_texts_from_tag_score_pairs(
             tag_score_pairs)
 
+    def load_plot_topic_score_pairs(self, plot_plaintext):
+        """Return ranked plot topic score pairs used for topics and theme derivation."""
+
+        return movie_keywords.plot_topics.extract_topics_from_plot_plaintext(
+            plot_plaintext,
+            top_n=movie_keywords.config.plot_themes.INTERNAL_EXTRACTION_CAP)
+
     def load_plot_theme_texts(
             self,
             plot_plaintext,
-            theme_method,
             theme_score_threshold,
-            tags_source=movie_keywords.config.plot_themes.DEFAULT_TAGS_SOURCE,
-            theme_tags_source=movie_keywords.config.plot_themes.DEFAULT_THEME_TAGS_SOURCE):
-        """Return ranked plot theme phrase strings extracted from Wikipedia plot plaintext."""
+            topic_score_pairs=None):
+        """Return ranked plot theme phrase strings derived from plot topics."""
 
         theme_score_pairs = movie_keywords.plot_themes.extract_themes_from_plot_plaintext(
             plot_plaintext,
-            theme_method=theme_method,
             score_threshold=theme_score_threshold,
-            tags_source=tags_source,
-            theme_tags_source=theme_tags_source)
+            topic_score_pairs=topic_score_pairs)
 
         return movie_keywords.plot_tags.build_distilled_plot_tag_texts_from_tag_score_pairs(
             theme_score_pairs)
 
+    def load_plot_topic_texts(self, plot_plaintext, topic_score_pairs=None):
+        """Return ranked plot topic keyphrase strings extracted from Wikipedia plot plaintext."""
+
+        if topic_score_pairs is None:
+            topic_score_pairs = self.load_plot_topic_score_pairs(plot_plaintext)
+
+        topic_score_pairs = topic_score_pairs[
+            :movie_keywords.config.plot_topics.DEFAULT_TOP_N]
+
+        return movie_keywords.plot_tags.build_distilled_plot_tag_texts_from_tag_score_pairs(
+            topic_score_pairs)
+
     def load_movie_indexable_record(
             self,
             tmdb_id,
-            theme_method="keybert",
             theme_score_threshold=movie_keywords.config.plot_themes.DEFAULT_THEME_SCORE_THRESHOLD,
-            tags_source=movie_keywords.config.plot_themes.DEFAULT_TAGS_SOURCE,
-            theme_tags_source=movie_keywords.config.plot_themes.DEFAULT_THEME_TAGS_SOURCE):
+            tags_source=movie_keywords.config.plot_themes.DEFAULT_TAGS_SOURCE):
         """Load title, release year, keywords, and Wikipedia plot for one TMDB movie."""
 
         movie_data = self.load_tmdb_movie_data(tmdb_id)
@@ -186,6 +201,7 @@ class TmdbClient:
         plot_plaintext = None
         tags = None
         themes = None
+        topics = None
         imdb_id = movie_data["imdb_id"]
 
         if imdb_id is not None:
@@ -202,16 +218,18 @@ class TmdbClient:
             wikipedia_result = build_wikipedia_result(imdb_id, sitelink, plot_plaintext)
 
         if plot_plaintext is not None:
+            topic_score_pairs = self.load_plot_topic_score_pairs(plot_plaintext)
             tags = self.load_plot_tag_texts(
                 plot_plaintext,
                 tags_source,
                 theme_score_threshold)
+            topics = self.load_plot_topic_texts(
+                plot_plaintext,
+                topic_score_pairs=topic_score_pairs)
             themes = self.load_plot_theme_texts(
                 plot_plaintext,
-                theme_method,
                 theme_score_threshold,
-                tags_source,
-                theme_tags_source)
+                topic_score_pairs=topic_score_pairs)
 
         record = {
             "title": movie_data["title"],
@@ -219,6 +237,7 @@ class TmdbClient:
             "human_keywords": movie_data["human_keywords"],
             "derived_tags": tags,
             "themes": themes,
+            "topics": topics,
             "wikipedia": wikipedia_result,
         }
 

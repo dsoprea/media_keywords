@@ -119,11 +119,11 @@ def test_finalize_theme_phrase_score_pairs_keeps_realistic_keybert_scores():
     ]
 
 
-@mock.patch("movie_keywords.plot_themes._extract_theme_phrase_score_pairs_keybert")
-def test_extract_themes_default_uses_ngrams_plot_phrases(mock_keybert_extract):
-    """extract_themes_from_plot_plaintext defaults to plot n-gram theme phrases."""
+@mock.patch("movie_keywords.plot_topics.extract_topics_from_plot_plaintext")
+def test_extract_themes_from_plot_plaintext_uses_topic_score_pairs(mock_extract_topics):
+    """extract_themes_from_plot_plaintext derives themes from plot topics."""
 
-    mock_keybert_extract.return_value = [
+    mock_extract_topics.return_value = [
         ("dark comedy", 0.9),
     ]
 
@@ -131,13 +131,117 @@ def test_extract_themes_default_uses_ngrams_plot_phrases(mock_keybert_extract):
 
     theme_score_pairs = movie_keywords.plot_themes.extract_themes_from_plot_plaintext(
         plot_plaintext,
-        "keybert",
-        0.12)
-
+        movie_keywords.config.plot_themes.DEFAULT_THEME_SCORE_THRESHOLD)
     theme_texts = [theme_text for theme_text, _theme_score in theme_score_pairs]
 
     assert theme_texts == ["dark comedy"]
-    mock_keybert_extract.assert_called_once()
+    mock_extract_topics.assert_called_once_with(
+        plot_plaintext,
+        top_n=movie_keywords.config.plot_themes.INTERNAL_EXTRACTION_CAP)
+
+
+def test_select_theme_phrase_score_pairs_for_target_count_caps_at_maximum():
+    """select_theme_phrase_score_pairs_for_target_count returns at most ten themes."""
+
+    pseudo_cue_records = [
+        {"text": "Financial fraud is uncovered in the city."},
+        {"text": "More financial fraud spreads downtown."},
+    ]
+    proper_noun_tokens = set()
+    phrase_score_pairs = [
+        ("financial fraud", 0.90),
+        ("money laundering", 0.89),
+        ("cancer support", 0.88),
+        ("corporate espionage", 0.87),
+        ("dream sharing", 0.86),
+        ("support group", 0.85),
+        ("identity crisis", 0.84),
+        ("return home", 0.83),
+        ("real world", 0.82),
+        ("memory loss", 0.81),
+        ("shared dream", 0.80),
+        ("fallen soldiers", 0.79),
+    ]
+
+    selected_phrase_score_pairs = \
+        movie_keywords.plot_themes.select_theme_phrase_score_pairs_for_target_count(
+            phrase_score_pairs,
+            0.35,
+            proper_noun_tokens,
+            pseudo_cue_records)
+
+    assert len(selected_phrase_score_pairs) == \
+        movie_keywords.config.plot_themes.DEFAULT_THEME_MAX_COUNT
+
+
+def test_select_theme_phrase_score_pairs_for_target_count_backfills_to_minimum():
+    """select_theme_phrase_score_pairs_for_target_count backfills below-threshold themes to reach five."""
+
+    pseudo_cue_records = [
+        {"text": "Financial fraud is uncovered in the city."},
+        {"text": "Money laundering continues across several banks."},
+        {"text": "The cancer support group meets weekly downtown."},
+        {"text": "Corporate espionage targets the technology company."},
+        {"text": "Dream sharing technology enables corporate espionage."},
+    ]
+    proper_noun_tokens = set()
+    phrase_score_pairs = [
+        ("financial fraud", 0.5),
+        ("money laundering", 0.2),
+        ("cancer support group", 0.19),
+        ("corporate espionage", 0.18),
+        ("dream sharing", 0.17),
+        ("support group", 0.16),
+    ]
+
+    selected_phrase_score_pairs = \
+        movie_keywords.plot_themes.select_theme_phrase_score_pairs_for_target_count(
+            phrase_score_pairs,
+            0.39,
+            proper_noun_tokens,
+            pseudo_cue_records)
+    selected_phrase_texts = [
+        phrase_text for phrase_text, _phrase_score in selected_phrase_score_pairs]
+
+    assert len(selected_phrase_texts) == \
+        movie_keywords.config.plot_themes.DEFAULT_THEME_TARGET_MIN_COUNT
+    assert selected_phrase_texts[0] == "financial fraud"
+
+
+def test_extract_themes_from_topic_score_pairs_reuses_supplied_topics():
+    """extract_themes_from_topic_score_pairs filters precomputed topic score pairs."""
+
+    pseudo_cue_records = [
+        {"text": "Financial fraud is uncovered."},
+        {"text": "More financial fraud follows."},
+        {"text": "Money laundering continues across several banks."},
+        {"text": "The cancer support group meets weekly downtown."},
+        {"text": "Corporate espionage targets the technology company."},
+    ]
+    proper_noun_tokens = set()
+    topic_score_pairs = [
+        ("financial fraud", 0.9),
+        ("money laundering", 0.2),
+        ("cancer support group", 0.19),
+        ("corporate espionage", 0.18),
+        ("dream sharing", 0.17),
+        ("support group", 0.16),
+    ]
+
+    theme_score_pairs = movie_keywords.plot_themes.extract_themes_from_topic_score_pairs(
+        topic_score_pairs,
+        0.5,
+        proper_noun_tokens,
+        pseudo_cue_records)
+    theme_texts = [theme_text for theme_text, _theme_score in theme_score_pairs]
+
+    assert theme_texts == [
+        "financial fraud",
+        "money laundering",
+        "cancer support group",
+        "corporate espionage",
+        "dream sharing",
+    ]
 
 
 def test_build_movielens_theme_candidate_phrases_returns_config_vocabulary():
@@ -161,31 +265,6 @@ def test_build_embedded_vocabulary_theme_candidate_phrases_returns_unesco_tags()
         movie_keywords.config.unesco_tags.UNESCO_TAGS)
     assert unesco_candidate_phrases[0] == \
         movie_keywords.config.unesco_tags.UNESCO_TAGS[0]
-
-
-@mock.patch("movie_keywords.plot_themes._extract_theme_phrase_score_pairs_embedded_vocabulary")
-def test_extract_themes_unesco_uses_embedded_vocabulary(mock_embedded_vocabulary_extract):
-    """extract_themes_from_plot_plaintext routes UNESCO tags through embedding scoring."""
-
-    mock_embedded_vocabulary_extract.return_value = [
-        ("education", 0.9),
-    ]
-
-    plot_plaintext = "A story about education reform."
-
-    theme_score_pairs = movie_keywords.plot_themes.extract_themes_from_plot_plaintext(
-        plot_plaintext,
-        "keybert",
-        0.30,
-        tags_source="unesco",
-        theme_tags_source="unesco")
-
-    theme_texts = [theme_text for theme_text, _theme_score in theme_score_pairs]
-
-    assert theme_texts == ["education"]
-    mock_embedded_vocabulary_extract.assert_called_once_with(
-        mock.ANY,
-        "unesco")
 
 
 @mock.patch("movie_keywords.plot_themes._load_embedded_vocabulary_tag_embeddings")
@@ -230,79 +309,6 @@ def test_score_movielens_embedding_similarity_scores_every_vocabulary_tag(
     assert len(phrase_score_pairs) == 2
 
 
-@mock.patch(
-    "movie_keywords.plot_themes._score_theme_candidate_phrases_with_keybert")
-@mock.patch(
-    "movie_keywords.plot_themes._rank_theme_candidate_phrases_by_paragraph_frequency")
-@mock.patch(
-    "movie_keywords.plot_themes.build_theme_candidate_phrases_from_tagging_paragraph_texts")
-def test_extract_themes_keybert_path(
-        mock_build_candidates,
-        mock_rank_candidates,
-        mock_score_candidates):
-    """extract_themes_from_plot_plaintext keybert path uses KeyBERT scoring."""
-
-    mock_build_candidates.return_value = [
-        "financial fraud",
-        "money laundering",
-    ]
-    mock_rank_candidates.return_value = [
-        "financial fraud",
-        "money laundering",
-    ]
-    mock_score_candidates.return_value = [
-        ("financial fraud", 0.9),
-        ("money laundering", 0.8),
-    ]
-
-    plot_plaintext = (
-        "financial fraud investigation\n\n"
-        "more financial fraud\n\n"
-        "money laundering case")
-
-    theme_score_pairs = movie_keywords.plot_themes.extract_themes_from_plot_plaintext(
-        plot_plaintext,
-        "keybert",
-        0.35,
-        tags_source="ngrams")
-
-    theme_texts = [theme_text for theme_text, _theme_score in theme_score_pairs]
-
-    assert theme_texts == ["financial fraud", "money laundering"]
-    mock_score_candidates.assert_called_once()
-
-
-@mock.patch("movie_keywords.plot_themes._score_theme_candidate_phrases_with_keybert")
-@mock.patch("movie_keywords.plot_themes.collect_noun_chunk_phrases_from_pseudo_cue_records")
-def test_extract_themes_dependent_path(
-        mock_collect_noun_chunks,
-        mock_score_candidates):
-    """extract_themes_from_plot_plaintext dependent path uses spaCy noun chunks."""
-
-    mock_collect_noun_chunks.return_value = [
-        "financial fraud",
-        "money laundering",
-    ]
-    mock_score_candidates.return_value = [
-        ("financial fraud", 0.9),
-        ("money laundering", 0.2),
-    ]
-
-    plot_plaintext = "financial fraud and money laundering."
-
-    theme_score_pairs = movie_keywords.plot_themes.extract_themes_from_plot_plaintext(
-        plot_plaintext,
-        "dependent",
-        0.35,
-        tags_source="ngrams")
-
-    theme_texts = [theme_text for theme_text, _theme_score in theme_score_pairs]
-
-    assert theme_texts == ["financial fraud"]
-    mock_collect_noun_chunks.assert_called_once()
-    mock_score_candidates.assert_called_once()
-
-
 def test_build_theme_candidate_phrases_from_tagging_paragraph_texts_uses_min_df_one_for_short_plots():
     """build_theme_candidate_phrases_from_tagging_paragraph_texts accepts short plots."""
 
@@ -324,44 +330,9 @@ def test_extract_themes_from_plot_plaintext_returns_empty_for_blank_plot():
 
     theme_score_pairs = movie_keywords.plot_themes.extract_themes_from_plot_plaintext(
         "   ",
-        "keybert",
         0.35)
 
     assert theme_score_pairs == []
-
-
-def test_extract_themes_from_plot_plaintext_rejects_unknown_method():
-    """extract_themes_from_plot_plaintext raises for unsupported theme_method."""
-
-    try:
-        movie_keywords.plot_themes.extract_themes_from_plot_plaintext(
-            "plot text",
-            "invalid",
-            0.35,
-            tags_source="ngrams")
-    except ValueError as error:
-        assert "unsupported theme_method" in str(error)
-
-        return
-
-    raise AssertionError("expected ValueError for unsupported theme_method")
-
-
-def test_extract_themes_from_plot_plaintext_rejects_unknown_tags_source():
-    """extract_themes_from_plot_plaintext raises for unsupported tags_source."""
-
-    try:
-        movie_keywords.plot_themes.extract_themes_from_plot_plaintext(
-            "plot text",
-            "keybert",
-            0.35,
-            tags_source="invalid")
-    except ValueError as error:
-        assert "unsupported tags_source" in str(error)
-
-        return
-
-    raise AssertionError("expected ValueError for unsupported tags_source")
 
 
 @mock.patch("movie_keywords.plot_themes._extract_theme_phrase_score_pairs_embedded_vocabulary")
@@ -395,74 +366,6 @@ def test_extract_vocabulary_tag_score_pairs_from_plot_plaintext_uses_tags_source
         "harvard_general_inquirer")
 
 
-def test_resolve_tags_source_for_theme_tagging_maps_spacy_to_movielens():
-    """resolve_tags_source_for_theme_tagging uses MovieLens themes for spaCy plot tags."""
-
-    theme_tags_source = movie_keywords.plot_themes.resolve_tags_source_for_theme_tagging(
-        movie_keywords.config.plot_themes.POS_TAGGING_AND_NOUN_PHRASES_SPACY_TAGS_SOURCE)
-
-    assert theme_tags_source == "movielens"
-
-    assert movie_keywords.plot_themes.resolve_tags_source_for_theme_tagging(
-        "harvard_general_inquirer") == "harvard_general_inquirer"
-
-
-def test_resolve_effective_theme_tags_source_uses_explicit_theme_tags():
-    """resolve_effective_theme_tags_source honors --theme-tags over --tags mapping."""
-
-    effective_theme_tags_source = movie_keywords.plot_themes.resolve_effective_theme_tags_source(
-        movie_keywords.config.plot_themes.POS_TAGGING_AND_NOUN_PHRASES_SPACY_TAGS_SOURCE,
-        "ngrams")
-
-    assert effective_theme_tags_source == "ngrams"
-
-
-def test_resolve_effective_theme_tags_source_defaults_to_ngrams():
-    """resolve_effective_theme_tags_source defaults to ngrams when --theme-tags is omitted."""
-
-    effective_theme_tags_source = movie_keywords.plot_themes.resolve_effective_theme_tags_source(
-        movie_keywords.config.plot_themes.POS_TAGGING_AND_NOUN_PHRASES_SPACY_TAGS_SOURCE,
-        None)
-
-    assert effective_theme_tags_source == "ngrams"
-
-
-@mock.patch("movie_keywords.plot_themes._extract_theme_phrase_score_pairs_keybert")
-def test_extract_themes_from_plot_plaintext_uses_theme_tags_ngrams_when_set(
-        mock_keybert_extract):
-    """extract_themes_from_plot_plaintext uses --theme-tags ngrams for plot theme phrases."""
-
-    mock_keybert_extract.return_value = [
-        ("support group", 0.9),
-    ]
-
-    movie_keywords.plot_themes.extract_themes_from_plot_plaintext(
-        "He attends a cancer support group.",
-        "keybert",
-        0.12,
-        tags_source=movie_keywords.config.plot_themes.POS_TAGGING_AND_NOUN_PHRASES_SPACY_TAGS_SOURCE,
-        theme_tags_source="ngrams")
-
-    mock_keybert_extract.assert_called_once()
-
-
-def test_extract_themes_from_plot_plaintext_rejects_unknown_theme_tags_source():
-    """extract_themes_from_plot_plaintext raises for unsupported theme_tags_source."""
-
-    try:
-        movie_keywords.plot_themes.extract_themes_from_plot_plaintext(
-            "plot text",
-            "keybert",
-            0.35,
-            theme_tags_source="invalid")
-    except ValueError as error:
-        assert "unsupported theme_tags_source" in str(error)
-
-        return
-
-    raise AssertionError("expected ValueError for unsupported theme_tags_source")
-
-
 def test_extract_pos_tagging_and_noun_phrases_spacy_tag_score_pairs_from_plot_plaintext():
     """spaCy POS and noun-phrase extraction returns ranked descriptive plot tags."""
 
@@ -480,27 +383,6 @@ def test_extract_pos_tagging_and_noun_phrases_spacy_tag_score_pairs_from_plot_pl
     assert "greek" in tag_texts
     assert "ancient secrets" in tag_texts
     assert "washes" not in tag_texts
-
-
-@mock.patch("movie_keywords.plot_themes._extract_theme_phrase_score_pairs_embedded_vocabulary")
-def test_extract_themes_from_plot_plaintext_uses_movielens_when_theme_tags_is_movielens(
-        mock_embedded_vocabulary_extract):
-    """extract_themes_from_plot_plaintext scores MovieLens when --theme-tags is movielens."""
-
-    mock_embedded_vocabulary_extract.return_value = [
-        ("violence", 0.9),
-    ]
-
-    movie_keywords.plot_themes.extract_themes_from_plot_plaintext(
-        "He explores violence.",
-        "keybert",
-        0.35,
-        tags_source=movie_keywords.config.plot_themes.POS_TAGGING_AND_NOUN_PHRASES_SPACY_TAGS_SOURCE,
-        theme_tags_source="movielens")
-
-    mock_embedded_vocabulary_extract.assert_called_once_with(
-        mock.ANY,
-        "movielens")
 
 
 def test_extract_vocabulary_tag_score_pairs_from_plot_plaintext_rejects_spacy_tags_source():

@@ -13,7 +13,7 @@ usage_help() {
   echo ""
   echo "Requires TMDB_API_KEY in the environment and a built ${IMAGE_TAG} image."
   echo "Build the image with: ${SCRIPT_DIRECTORY_PATH}/build.sh"
-  echo "Forwards remaining arguments to movie_keywords (e.g. --theme dependent)."
+  echo "Forwards remaining arguments to movie_keywords (e.g. --theme-score-threshold 0.12)."
 }
 
 die() {

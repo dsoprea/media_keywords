@@ -22,25 +22,15 @@ def build_argument_parser():
         type=int,
         help="TMDB movie ID")
     parser.add_argument(
-        "--theme",
-        choices=movie_keywords.config.plot_themes.THEME_METHOD_CHOICES,
-        default=movie_keywords.config.plot_themes.DEFAULT_THEME_METHOD,
-        help="Theme extraction method (default: %(default)s)")
-    parser.add_argument(
         "--theme-score-threshold",
         type=float,
         default=movie_keywords.config.plot_themes.DEFAULT_THEME_SCORE_THRESHOLD,
-        help="Minimum theme relevance score (default: %(default)s)")
+        help="Minimum theme relevance score when filtering plot topics into themes (default: %(default)s; targets 5–10 themes)")
     parser.add_argument(
         "--tags",
         choices=movie_keywords.config.plot_themes.TAGS_SOURCE_CHOICES,
         default=movie_keywords.config.plot_themes.DEFAULT_TAGS_SOURCE,
-        help="Tag candidate source: spaCy POS and noun phrases (pos_tagging_and_noun_phrases_spacy, default), plot-derived n-grams (ngrams), movielens, or an embedded reference vocabulary")
-    parser.add_argument(
-        "--theme-tags",
-        choices=movie_keywords.config.plot_themes.TAGS_SOURCE_CHOICES,
-        default=movie_keywords.config.plot_themes.DEFAULT_THEME_TAGS_SOURCE,
-        help="Theme candidate source (default: ngrams plot multi-word phrases; --theme applies)")
+        help="Tag candidate source: spaCy POS and noun phrases (pos_tagging_and_noun_phrases_spacy, default), plot-derived unigrams (ngrams), movielens, or an embedded reference vocabulary")
 
     return parser
 
@@ -57,10 +47,8 @@ def main(argv=None):
     tmdb_client = movie_keywords.tmdb_client.TmdbClient(
         api_key=movie_keywords.config.tmdb_client.TMDB_API_KEY)
     tmdb_id = arguments.tmdb_id
-    theme_method = arguments.theme
     theme_score_threshold = arguments.theme_score_threshold
     tags_source = arguments.tags
-    theme_tags_source = arguments.theme_tags
 
     # Load TMDB title, year, keywords, and IMDb ID.
 
@@ -73,6 +61,7 @@ def main(argv=None):
     plot_plaintext = None
     tags = None
     themes = None
+    topics = None
     imdb_id = movie_data["imdb_id"]
 
     # Resolve Wikidata and English Wikipedia when TMDB provides an IMDb ID.
@@ -107,15 +96,16 @@ def main(argv=None):
             plot_plaintext,
             tags_source,
             theme_score_threshold)
-        sys.stderr.write(
-            "extracting plot themes (method={theme_method})...\n".format(
-                theme_method=theme_method))
+        sys.stderr.write("extracting plot topics...\n")
+        topic_score_pairs = tmdb_client.load_plot_topic_score_pairs(plot_plaintext)
+        topics = tmdb_client.load_plot_topic_texts(
+            plot_plaintext,
+            topic_score_pairs=topic_score_pairs)
+        sys.stderr.write("extracting plot themes from topics...\n")
         themes = tmdb_client.load_plot_theme_texts(
             plot_plaintext,
-            theme_method,
             theme_score_threshold,
-            tags_source,
-            theme_tags_source)
+            topic_score_pairs=topic_score_pairs)
 
     indexable_record = {
         "title": movie_data["title"],
@@ -123,6 +113,7 @@ def main(argv=None):
         "human_keywords": movie_data["human_keywords"],
         "derived_tags": tags,
         "themes": themes,
+        "topics": topics,
         "wikipedia": wikipedia_result,
     }
 

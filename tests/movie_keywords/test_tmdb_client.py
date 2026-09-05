@@ -76,9 +76,16 @@ def test_load_movie_indexable_record(monkeypatch):
             ("identity", 0.7),
         ])
     monkeypatch.setattr(
+        movie_keywords.tmdb_client.movie_keywords.plot_topics,
+        "extract_topics_from_plot_plaintext",
+        lambda plot_plaintext, top_n: [
+            ("identity crisis", 0.6),
+            ("fight club", 0.9),
+        ])
+    monkeypatch.setattr(
         movie_keywords.tmdb_client.movie_keywords.plot_themes,
         "extract_themes_from_plot_plaintext",
-        lambda plot_plaintext, theme_method, score_threshold, tags_source=movie_keywords.config.plot_themes.DEFAULT_TAGS_SOURCE, theme_tags_source=movie_keywords.config.plot_themes.DEFAULT_THEME_TAGS_SOURCE: [
+        lambda plot_plaintext, score_threshold, topic_score_pairs=None: [
             ("fight club", 0.9),
         ])
     client = movie_keywords.tmdb_client.TmdbClient(
@@ -98,6 +105,10 @@ def test_load_movie_indexable_record(monkeypatch):
             "identity",
         ],
         "themes": [
+            "fight club",
+        ],
+        "topics": [
+            "identity crisis",
             "fight club",
         ],
         "wikipedia": {
@@ -136,6 +147,7 @@ def test_load_movie_indexable_record_no_imdb_id(monkeypatch):
     assert record["wikipedia"] is None
     assert record["derived_tags"] is None
     assert record["themes"] is None
+    assert record["topics"] is None
 
 
 def test_load_movie_indexable_record_missing_release_date(monkeypatch):
