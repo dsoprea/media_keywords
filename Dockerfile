@@ -14,4 +14,6 @@ WORKDIR /build
 
 RUN pip install --no-cache-dir -e .
 
+RUN python -m spacy download en_core_web_sm
+
 ENTRYPOINT ["movie_keywords"]

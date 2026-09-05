@@ -1,17 +1,59 @@
 """KeyBERT theme tag extraction from Wikipedia plot plaintext."""
 
+import functools
 import re
 
 import movie_keywords.config.plot_tags
 
-_PROPER_NOUN_TOKEN_PATTERN = re.compile(
-    r"\b[A-Z][a-z]{2,}\b")
+_MID_SENTENCE_CAPITALIZED_TOKEN_PATTERN = re.compile(
+    r"(?<=[a-z])\s+[A-Z][a-z]{2,}\b")
 _CONTRACTION_FRAGMENT_TAG_PATTERN = re.compile(
     r"^[a-z]{2,5}(?:n|t|re|ve|ll|d)$")
+_NON_ALPHANUMERIC_PLOT_TAG_TEXT_PATTERN = re.compile(
+    r"[^a-z0-9]+")
+_DESCRIPTIVE_UNIGRAM_PART_OF_SPEECH_TAGS = frozenset((
+    "ADJ",
+    "NOUN",
+    "PROPN",
+))
 _PARAGRAPH_SPLIT_PATTERN = re.compile(
     r"\n\s*\n+")
 _SENTENCE_SPLIT_PATTERN = re.compile(
     r"(?<=[.!?])\s+")
+
+
+def distill_plot_tag_text(tag_text):
+    """Return tag_text lower-cased with words separated by exactly one space."""
+
+    lower_tag_text = tag_text.lower()
+    alphanumeric_space_tag_text = _NON_ALPHANUMERIC_PLOT_TAG_TEXT_PATTERN.sub(
+        " ",
+        lower_tag_text)
+    word_tokens = alphanumeric_space_tag_text.split()
+    distilled_tag_text = " ".join(word_tokens)
+
+    return distilled_tag_text
+
+
+def build_distilled_plot_tag_texts_from_tag_score_pairs(tag_score_pairs):
+    """Return distilled unique tag texts in score-pair order."""
+
+    distilled_tag_texts = []
+    seen_distilled_tag_texts = set()
+
+    for tag_text, _tag_score in tag_score_pairs:
+        distilled_tag_text = distill_plot_tag_text(tag_text)
+
+        if distilled_tag_text == "":
+            continue
+
+        if distilled_tag_text in seen_distilled_tag_texts:
+            continue
+
+        seen_distilled_tag_texts.add(distilled_tag_text)
+        distilled_tag_texts.append(distilled_tag_text)
+
+    return distilled_tag_texts
 
 
 def build_pseudo_cue_records_from_plot_plaintext(plot_plaintext):
@@ -103,8 +145,17 @@ def collect_proper_noun_tokens_from_pseudo_cue_records(pseudo_cue_records):
     for pseudo_cue_record in pseudo_cue_records:
         raw_paragraph_text = pseudo_cue_record["text"]
 
-        for proper_noun_match in _PROPER_NOUN_TOKEN_PATTERN.finditer(raw_paragraph_text):
-            proper_noun_tokens.add(proper_noun_match.group().lower())
+        for proper_noun_match in \
+                _MID_SENTENCE_CAPITALIZED_TOKEN_PATTERN.finditer(raw_paragraph_text):
+            capitalized_token = proper_noun_match.group().strip()
+            lowercase_token = capitalized_token.lower()
+            lowercase_token_pattern = re.compile(
+                r"\b{token}\b".format(token=re.escape(lowercase_token)))
+
+            if lowercase_token_pattern.search(raw_paragraph_text) is not None:
+                continue
+
+            proper_noun_tokens.add(lowercase_token)
 
     return proper_noun_tokens
 
@@ -174,8 +225,113 @@ def _rank_candidate_terms_by_paragraph_frequency(candidate_terms, tagging_paragr
         :movie_keywords.config.plot_tags.MAX_KEYBERT_CANDIDATE_TERMS]
 
 
-def _is_general_theme_tag(tag_text, proper_noun_tokens):
-    """Return True when tag_text looks like a general theme rather than a name."""
+def build_tag_score_pairs_by_paragraph_frequency(
+        candidate_tag_texts,
+        tagging_paragraph_texts):
+    """Return candidate tag texts ranked by paragraph document frequency."""
+
+    paragraph_frequency_by_tag_text = {}
+
+    for candidate_tag_text in candidate_tag_texts:
+        tag_text_pattern = re.compile(
+            r"\b{tag_text}\b".format(tag_text=re.escape(candidate_tag_text)),
+            flags=re.IGNORECASE)
+        paragraph_frequency = 0
+
+        for tagging_paragraph_text in tagging_paragraph_texts:
+            if tag_text_pattern.search(tagging_paragraph_text) is not None:
+                paragraph_frequency = paragraph_frequency + 1
+
+        paragraph_frequency_by_tag_text[candidate_tag_text] = paragraph_frequency
+
+    tag_score_pairs = []
+
+    for candidate_tag_text in candidate_tag_texts:
+        paragraph_frequency = paragraph_frequency_by_tag_text[candidate_tag_text]
+
+        if paragraph_frequency < 1:
+            continue
+
+        tag_score_pairs.append(
+            (candidate_tag_text, float(paragraph_frequency)))
+
+    tag_score_pairs.sort(
+        key=lambda tag_score_pair: tag_score_pair[1],
+        reverse=True)
+
+    return tag_score_pairs
+
+
+@functools.cache
+def load_spacy_english_model():
+    """Return the spaCy English model for plot tag and theme parsing."""
+
+    try:
+        import spacy
+    except ImportError as error:
+        raise ImportError(
+            "spacy is required for plot tag part-of-speech filtering") from error
+
+    try:
+        return spacy.load("en_core_web_sm")
+    except OSError as error:
+        message = (
+            "en_core_web_sm is not installed; run: python -m spacy download en_core_web_sm")
+        raise OSError(message) from error
+
+
+def build_part_of_speech_tags_by_lower_text_from_tagging_paragraph_texts(
+        tagging_paragraph_texts,
+        spacy_english_model):
+    """Return each plot token's spaCy POS tags keyed by lowercase surface form."""
+
+    part_of_speech_tags_by_lower_text = {}
+
+    for tagging_paragraph_text in tagging_paragraph_texts:
+        spacy_document = spacy_english_model(tagging_paragraph_text)
+
+        for spacy_token in spacy_document:
+            if spacy_token.is_punct or spacy_token.is_space:
+                continue
+
+            lower_text = spacy_token.text.lower()
+            part_of_speech_tags_for_lower_text = \
+                part_of_speech_tags_by_lower_text.get(lower_text)
+
+            if part_of_speech_tags_for_lower_text is None:
+                part_of_speech_tags_for_lower_text = set()
+                part_of_speech_tags_by_lower_text[lower_text] = \
+                    part_of_speech_tags_for_lower_text
+
+            part_of_speech_tags_for_lower_text.add(spacy_token.pos_)
+
+    return part_of_speech_tags_by_lower_text
+
+
+def is_descriptive_unigram_tag_in_plot(
+        tag_text,
+        part_of_speech_tags_by_lower_text):
+    """Return True when tag_text is used as a noun or adjective in the plot."""
+
+    normalized_tag_text = tag_text.strip().lower()
+    part_of_speech_tags_for_lower_text = \
+        part_of_speech_tags_by_lower_text.get(normalized_tag_text)
+
+    if part_of_speech_tags_for_lower_text is None:
+        return False
+
+    for part_of_speech_tag in part_of_speech_tags_for_lower_text:
+        if part_of_speech_tag in _DESCRIPTIVE_UNIGRAM_PART_OF_SPEECH_TAGS:
+            return True
+
+    return False
+
+
+def _is_general_theme_tag(
+        tag_text,
+        proper_noun_tokens,
+        part_of_speech_tags_by_lower_text):
+    """Return True when tag_text looks like a general descriptive theme tag."""
 
     normalized_tag_text = tag_text.strip().lower()
 
@@ -201,6 +357,11 @@ def _is_general_theme_tag(tag_text, proper_noun_tokens):
         return False
 
     if _CONTRACTION_FRAGMENT_TAG_PATTERN.match(normalized_tag_text) is not None:
+        return False
+
+    if not is_descriptive_unigram_tag_in_plot(
+            normalized_tag_text,
+            part_of_speech_tags_by_lower_text):
         return False
 
     return True
@@ -286,12 +447,20 @@ def extract_tags_from_plot_plaintext(
 
     proper_noun_tokens = collect_proper_noun_tokens_from_pseudo_cue_records(
         pseudo_cue_records)
+    spacy_english_model = load_spacy_english_model()
+    part_of_speech_tags_by_lower_text = \
+        build_part_of_speech_tags_by_lower_text_from_tagging_paragraph_texts(
+            tagging_paragraph_texts,
+            spacy_english_model)
     candidate_terms = build_candidate_terms_from_tagging_paragraph_texts(
         tagging_paragraph_texts)
     filtered_candidate_terms = []
 
     for candidate_term in candidate_terms:
-        if _is_general_theme_tag(candidate_term, proper_noun_tokens):
+        if _is_general_theme_tag(
+                candidate_term,
+                proper_noun_tokens,
+                part_of_speech_tags_by_lower_text):
             filtered_candidate_terms.append(candidate_term)
 
     if len(filtered_candidate_terms) == 0:
@@ -329,7 +498,10 @@ def extract_tags_from_plot_plaintext(
     general_tag_score_pairs = []
 
     for tag_text, tag_score in merged_tag_score_pairs:
-        if _is_general_theme_tag(tag_text, proper_noun_tokens):
+        if _is_general_theme_tag(
+                tag_text,
+                proper_noun_tokens,
+                part_of_speech_tags_by_lower_text):
             general_tag_score_pairs.append((tag_text, tag_score))
 
     return general_tag_score_pairs[:top_n]

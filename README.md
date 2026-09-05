@@ -7,6 +7,7 @@ Fetch indexable title, release year, and keyword data for a TMDB movie and print
 ```bash
 cd movie_keywords
 pip install -e ".[dev]"
+python -m spacy download en_core_web_sm
 ```
 
 Python **3.11+**.
@@ -28,7 +29,19 @@ export TMDB_API_KEY=your_key_here
 ## Usage
 
 ```bash
+movie_keywords <tmdb_id> [--theme METHOD] [--theme-score-threshold FLOAT] [--tags SOURCE] [--theme-tags SOURCE]
+```
+
+Optional `--theme` is `keybert` (default) or `dependent` (applies to the default `--theme-tags ngrams` plot phrase themes). `--tags` selects top-level `tags` (default `pos_tagging_and_noun_phrases_spacy`). `--theme-tags` selects theme candidates (default `ngrams`). Use `--theme-tags movielens` for MovieLens embedding match themes.
+
+Example:
+
+```bash
 movie_keywords 550
+movie_keywords 550 --theme-score-threshold 0.12
+movie_keywords 550 --theme dependent
+movie_keywords 550 --theme-tags movielens
+movie_keywords 550 --tags ngrams --theme-score-threshold 0.4
 ```
 
 Example output:
@@ -59,7 +72,7 @@ Example output:
 }
 ```
 
-Plot-derived `tags` and `themes` require KeyBERT (included in the Docker image). First run may download the sentence-transformers embedding model (~90MB).
+Plot-derived `tags` and `themes` require KeyBERT (included in the Docker image). First run may download the sentence-transformers embedding model (~90MB). The `dependent` theme method also requires the spaCy `en_core_web_sm` model (included in the Docker image; install locally with `python -m spacy download en_core_web_sm`).
 
 ## Tests
 

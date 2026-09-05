@@ -12,3 +12,4 @@ __pycache__/
 
 *.py[cod]
 /requirements.docker.txt
+/reference_vocabularies/

@@ -1,3 +1,4 @@
+import movie_keywords.config.plot_themes
 import movie_keywords.tmdb_client
 
 
@@ -68,8 +69,8 @@ def test_load_movie_indexable_record(monkeypatch):
 
     monkeypatch.setattr(movie_keywords.tmdb_client.tmdbsimple, "Movies", FakeMovies)
     monkeypatch.setattr(
-        movie_keywords.tmdb_client.movie_keywords.plot_tags,
-        "extract_tags_from_plot_plaintext",
+        movie_keywords.tmdb_client.movie_keywords.plot_themes,
+        "extract_pos_tagging_and_noun_phrases_spacy_tag_score_pairs_from_plot_plaintext",
         lambda plot_plaintext, top_n: [
             ("violence", 0.8),
             ("identity", 0.7),
@@ -77,7 +78,7 @@ def test_load_movie_indexable_record(monkeypatch):
     monkeypatch.setattr(
         movie_keywords.tmdb_client.movie_keywords.plot_themes,
         "extract_themes_from_plot_plaintext",
-        lambda plot_plaintext, top_n: [
+        lambda plot_plaintext, theme_method, score_threshold, tags_source=movie_keywords.config.plot_themes.DEFAULT_TAGS_SOURCE, theme_tags_source=movie_keywords.config.plot_themes.DEFAULT_THEME_TAGS_SOURCE: [
             ("fight club", 0.9),
         ])
     client = movie_keywords.tmdb_client.TmdbClient(

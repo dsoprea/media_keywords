@@ -3,6 +3,7 @@ import json
 import sys
 
 import movie_keywords.config.entrypoint.movie_keywords
+import movie_keywords.config.plot_themes
 import movie_keywords.config.tmdb_client
 import movie_keywords.tmdb_client
 
@@ -20,6 +21,26 @@ def build_argument_parser():
         "tmdb_id",
         type=int,
         help="TMDB movie ID")
+    parser.add_argument(
+        "--theme",
+        choices=movie_keywords.config.plot_themes.THEME_METHOD_CHOICES,
+        default=movie_keywords.config.plot_themes.DEFAULT_THEME_METHOD,
+        help="Theme extraction method (default: %(default)s)")
+    parser.add_argument(
+        "--theme-score-threshold",
+        type=float,
+        default=movie_keywords.config.plot_themes.DEFAULT_THEME_SCORE_THRESHOLD,
+        help="Minimum theme relevance score (default: %(default)s)")
+    parser.add_argument(
+        "--tags",
+        choices=movie_keywords.config.plot_themes.TAGS_SOURCE_CHOICES,
+        default=movie_keywords.config.plot_themes.DEFAULT_TAGS_SOURCE,
+        help="Tag candidate source: spaCy POS and noun phrases (pos_tagging_and_noun_phrases_spacy, default), plot-derived n-grams (ngrams), movielens, or an embedded reference vocabulary")
+    parser.add_argument(
+        "--theme-tags",
+        choices=movie_keywords.config.plot_themes.TAGS_SOURCE_CHOICES,
+        default=movie_keywords.config.plot_themes.DEFAULT_THEME_TAGS_SOURCE,
+        help="Theme candidate source (default: ngrams plot multi-word phrases; --theme applies)")
 
     return parser
 
@@ -36,6 +57,10 @@ def main(argv=None):
     tmdb_client = movie_keywords.tmdb_client.TmdbClient(
         api_key=movie_keywords.config.tmdb_client.TMDB_API_KEY)
     tmdb_id = arguments.tmdb_id
+    theme_method = arguments.theme
+    theme_score_threshold = arguments.theme_score_threshold
+    tags_source = arguments.tags
+    theme_tags_source = arguments.theme_tags
 
     # Load TMDB title, year, keywords, and IMDb ID.
 
@@ -78,9 +103,19 @@ def main(argv=None):
 
     if plot_plaintext is not None:
         sys.stderr.write("extracting plot tags...\n")
-        tags = tmdb_client.load_plot_tag_texts(plot_plaintext)
-        sys.stderr.write("extracting plot themes...\n")
-        themes = tmdb_client.load_plot_theme_texts(plot_plaintext)
+        tags = tmdb_client.load_plot_tag_texts(
+            plot_plaintext,
+            tags_source,
+            theme_score_threshold)
+        sys.stderr.write(
+            "extracting plot themes (method={theme_method})...\n".format(
+                theme_method=theme_method))
+        themes = tmdb_client.load_plot_theme_texts(
+            plot_plaintext,
+            theme_method,
+            theme_score_threshold,
+            tags_source,
+            theme_tags_source)
 
     indexable_record = {
         "title": movie_data["title"],

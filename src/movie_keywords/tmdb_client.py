@@ -124,33 +124,60 @@ class TmdbClient:
 
         return self._wikipedia_client.load_plot_plaintext_for_article_title(article_title)
 
-    def load_plot_tag_texts(self, plot_plaintext):
-        """Return ranked plot tag strings extracted from Wikipedia plot plaintext."""
-
-        tag_score_pairs = movie_keywords.plot_tags.extract_tags_from_plot_plaintext(
+    def load_plot_tag_texts(
+            self,
             plot_plaintext,
-            top_n=movie_keywords.config.plot_tags.DEFAULT_TOP_N)
-        tag_texts = []
+            tags_source,
+            score_threshold):
+        """Return ranked plot tag strings scored from the --tags vocabulary."""
 
-        for tag_text, _tag_score in tag_score_pairs:
-            tag_texts.append(tag_text)
+        if tags_source == "ngrams":
+            tag_score_pairs = movie_keywords.plot_tags.extract_tags_from_plot_plaintext(
+                plot_plaintext,
+                top_n=movie_keywords.config.plot_tags.DEFAULT_TOP_N)
+        elif tags_source == \
+                movie_keywords.config.plot_themes.POS_TAGGING_AND_NOUN_PHRASES_SPACY_TAGS_SOURCE:
+            tag_score_pairs = \
+                movie_keywords.plot_themes.extract_pos_tagging_and_noun_phrases_spacy_tag_score_pairs_from_plot_plaintext(
+                    plot_plaintext,
+                    top_n=movie_keywords.config.plot_tags.DEFAULT_TOP_N)
+        else:
+            tag_score_pairs = \
+                movie_keywords.plot_themes.extract_vocabulary_tag_score_pairs_from_plot_plaintext(
+                    plot_plaintext,
+                    tags_source,
+                    score_threshold,
+                    movie_keywords.config.plot_tags.DEFAULT_TOP_N)
 
-        return tag_texts
+        return movie_keywords.plot_tags.build_distilled_plot_tag_texts_from_tag_score_pairs(
+            tag_score_pairs)
 
-    def load_plot_theme_texts(self, plot_plaintext):
+    def load_plot_theme_texts(
+            self,
+            plot_plaintext,
+            theme_method,
+            theme_score_threshold,
+            tags_source=movie_keywords.config.plot_themes.DEFAULT_TAGS_SOURCE,
+            theme_tags_source=movie_keywords.config.plot_themes.DEFAULT_THEME_TAGS_SOURCE):
         """Return ranked plot theme phrase strings extracted from Wikipedia plot plaintext."""
 
         theme_score_pairs = movie_keywords.plot_themes.extract_themes_from_plot_plaintext(
             plot_plaintext,
-            top_n=movie_keywords.config.plot_themes.DEFAULT_TOP_N)
-        theme_texts = []
+            theme_method=theme_method,
+            score_threshold=theme_score_threshold,
+            tags_source=tags_source,
+            theme_tags_source=theme_tags_source)
 
-        for theme_text, _theme_score in theme_score_pairs:
-            theme_texts.append(theme_text)
+        return movie_keywords.plot_tags.build_distilled_plot_tag_texts_from_tag_score_pairs(
+            theme_score_pairs)
 
-        return theme_texts
-
-    def load_movie_indexable_record(self, tmdb_id):
+    def load_movie_indexable_record(
+            self,
+            tmdb_id,
+            theme_method="keybert",
+            theme_score_threshold=movie_keywords.config.plot_themes.DEFAULT_THEME_SCORE_THRESHOLD,
+            tags_source=movie_keywords.config.plot_themes.DEFAULT_TAGS_SOURCE,
+            theme_tags_source=movie_keywords.config.plot_themes.DEFAULT_THEME_TAGS_SOURCE):
         """Load title, release year, keywords, and Wikipedia plot for one TMDB movie."""
 
         movie_data = self.load_tmdb_movie_data(tmdb_id)
@@ -175,8 +202,16 @@ class TmdbClient:
             wikipedia_result = build_wikipedia_result(imdb_id, sitelink, plot_plaintext)
 
         if plot_plaintext is not None:
-            tags = self.load_plot_tag_texts(plot_plaintext)
-            themes = self.load_plot_theme_texts(plot_plaintext)
+            tags = self.load_plot_tag_texts(
+                plot_plaintext,
+                tags_source,
+                theme_score_threshold)
+            themes = self.load_plot_theme_texts(
+                plot_plaintext,
+                theme_method,
+                theme_score_threshold,
+                tags_source,
+                theme_tags_source)
 
         record = {
             "title": movie_data["title"],
