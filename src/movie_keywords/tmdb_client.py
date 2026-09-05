@@ -110,7 +110,7 @@ class TmdbClient:
         return {
             "title": title,
             "year": int(release_year),
-            "keywords": keyword_names,
+            "human_keywords": keyword_names,
             "imdb_id": imdb_id,
         }
 
@@ -216,8 +216,8 @@ class TmdbClient:
         record = {
             "title": movie_data["title"],
             "year": movie_data["year"],
-            "keywords": movie_data["keywords"],
-            "tags": tags,
+            "human_keywords": movie_data["human_keywords"],
+            "derived_tags": tags,
             "themes": themes,
             "wikipedia": wikipedia_result,
         }

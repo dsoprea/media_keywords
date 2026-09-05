@@ -21,7 +21,7 @@ def test_main_writes_pretty_json_to_stdout(
     mock_tmdb_client.load_tmdb_movie_data.return_value = {
         "title": "Fight Club",
         "year": 1999,
-        "keywords": [
+        "human_keywords": [
             "dual identity",
             "support group",
         ],
@@ -64,11 +64,11 @@ def test_main_writes_pretty_json_to_stdout(
     assert parsed_output == {
         "title": "Fight Club",
         "year": 1999,
-        "keywords": [
+        "human_keywords": [
             "dual identity",
             "support group",
         ],
-        "tags": [
+        "derived_tags": [
             "violence",
             "identity",
         ],
@@ -107,7 +107,7 @@ def test_main_passes_tags_source_ngrams_to_theme_extraction(
     mock_tmdb_client.load_tmdb_movie_data.return_value = {
         "title": "Fight Club",
         "year": 1999,
-        "keywords": [],
+        "human_keywords": [],
         "imdb_id": "tt0137523",
     }
     mock_tmdb_client.load_english_wikipedia_sitelink_by_imdb_id.return_value = {
@@ -149,7 +149,7 @@ def test_main_passes_theme_tags_source_movielens_when_explicit(
     mock_tmdb_client.load_tmdb_movie_data.return_value = {
         "title": "Fight Club",
         "year": 1999,
-        "keywords": [],
+        "human_keywords": [],
         "imdb_id": "tt0137523",
     }
     mock_tmdb_client.load_english_wikipedia_sitelink_by_imdb_id.return_value = {
@@ -192,7 +192,7 @@ def test_main_passes_theme_dependent_when_flag_set(
     mock_tmdb_client.load_tmdb_movie_data.return_value = {
         "title": "Fight Club",
         "year": 1999,
-        "keywords": [],
+        "human_keywords": [],
         "imdb_id": "tt0137523",
     }
     mock_tmdb_client.load_english_wikipedia_sitelink_by_imdb_id.return_value = {
@@ -232,7 +232,7 @@ def test_main_skips_wikipedia_progress_when_imdb_id_missing(
     mock_tmdb_client.load_tmdb_movie_data.return_value = {
         "title": "Fight Club",
         "year": 1999,
-        "keywords": [],
+        "human_keywords": [],
         "imdb_id": None,
     }
     mock_tmdb_client_class.return_value = mock_tmdb_client
@@ -243,7 +243,7 @@ def test_main_skips_wikipedia_progress_when_imdb_id_missing(
     mock_tmdb_client.load_english_wikipedia_sitelink_by_imdb_id.assert_not_called()
     parsed_output = json.loads(mock_stdout.getvalue())
     assert parsed_output["wikipedia"] is None
-    assert parsed_output["tags"] is None
+    assert parsed_output["derived_tags"] is None
     assert parsed_output["themes"] is None
     stderr_text = mock_stderr.getvalue()
     assert "loading TMDB movie 550..." in stderr_text

@@ -89,11 +89,11 @@ def test_load_movie_indexable_record(monkeypatch):
     assert record == {
         "title": "Fight Club",
         "year": 1999,
-        "keywords": [
+        "human_keywords": [
             "support group",
             "dual identity",
         ],
-        "tags": [
+        "derived_tags": [
             "violence",
             "identity",
         ],
@@ -134,7 +134,7 @@ def test_load_movie_indexable_record_no_imdb_id(monkeypatch):
     client = movie_keywords.tmdb_client.TmdbClient(api_key="test-key")
     record = client.load_movie_indexable_record(550)
     assert record["wikipedia"] is None
-    assert record["tags"] is None
+    assert record["derived_tags"] is None
     assert record["themes"] is None
 
 

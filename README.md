@@ -32,7 +32,7 @@ export TMDB_API_KEY=your_key_here
 movie_keywords <tmdb_id> [--theme METHOD] [--theme-score-threshold FLOAT] [--tags SOURCE] [--theme-tags SOURCE]
 ```
 
-Optional `--theme` is `keybert` (default) or `dependent` (applies to the default `--theme-tags ngrams` plot phrase themes). `--tags` selects top-level `tags` (default `pos_tagging_and_noun_phrases_spacy`). `--theme-tags` selects theme candidates (default `ngrams`). Use `--theme-tags movielens` for MovieLens embedding match themes.
+Optional `--theme` is `keybert` (default) or `dependent` (applies to the default `--theme-tags ngrams` plot phrase themes). `--tags` selects top-level `derived_tags` (default `pos_tagging_and_noun_phrases_spacy`). `--theme-tags` selects theme candidates (default `ngrams`). Use `--theme-tags movielens` for MovieLens embedding match themes.
 
 Example:
 
@@ -50,11 +50,11 @@ Example output:
 {
   "title": "Fight Club",
   "year": 1999,
-  "keywords": [
+  "human_keywords": [
     "dual identity",
     "support group"
   ],
-  "tags": [
+  "derived_tags": [
     "violence",
     "identity"
   ],
@@ -72,7 +72,7 @@ Example output:
 }
 ```
 
-Plot-derived `tags` and `themes` require KeyBERT (included in the Docker image). First run may download the sentence-transformers embedding model (~90MB). The `dependent` theme method also requires the spaCy `en_core_web_sm` model (included in the Docker image; install locally with `python -m spacy download en_core_web_sm`).
+Plot-derived `derived_tags` and `themes` require KeyBERT (included in the Docker image). First run may download the sentence-transformers embedding model (~90MB). The `dependent` theme method also requires the spaCy `en_core_web_sm` model (included in the Docker image; install locally with `python -m spacy download en_core_web_sm`).
 
 ## Tests
 

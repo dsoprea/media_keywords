@@ -120,8 +120,8 @@ def main(argv=None):
     indexable_record = {
         "title": movie_data["title"],
         "year": movie_data["year"],
-        "keywords": movie_data["keywords"],
-        "tags": tags,
+        "human_keywords": movie_data["human_keywords"],
+        "derived_tags": tags,
         "themes": themes,
         "wikipedia": wikipedia_result,
     }
