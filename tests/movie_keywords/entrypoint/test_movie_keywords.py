@@ -140,23 +140,43 @@ def test_main_skips_wikipedia_when_imdb_id_missing(
     assert "loading TMDB movie 550..." in stderr_text
 
 
-def test_main_requires_at_least_one_tmdb_id():
-    """movie_keywords exits with an error when no --tmdb-id is given."""
+def test_main_errors_when_no_tmdb_id_and_stdin_is_terminal():
+    """movie_keywords errors when --tmdb-id is omitted and stdin is a terminal."""
 
-    try:
-        movie_keywords.entrypoint.movie_keywords.main([])
-    except SystemExit as exit_error:
-        assert exit_error.code != 0
-    else:
-        raise AssertionError("expected SystemExit")
+    with mock.patch(
+            "movie_keywords.entrypoint.movie_keywords.sys.stdin.isatty",
+            return_value=True):
+        try:
+            movie_keywords.entrypoint.movie_keywords.main([])
+        except SystemExit as exit_error:
+            assert exit_error.code != 0
+        else:
+            raise AssertionError("expected SystemExit")
 
-    try:
-        movie_keywords.entrypoint.movie_keywords.main(
-            ["--theme-score-threshold", "0.35"])
-    except SystemExit as exit_error:
-        assert exit_error.code != 0
-    else:
-        raise AssertionError("expected SystemExit")
+        try:
+            movie_keywords.entrypoint.movie_keywords.main(
+                ["--theme-score-threshold", "0.35"])
+        except SystemExit as exit_error:
+            assert exit_error.code != 0
+        else:
+            raise AssertionError("expected SystemExit")
+
+
+def test_main_errors_when_stdin_redirected_but_empty():
+    """movie_keywords errors when redirected stdin contains no TMDB movie IDs."""
+
+    with mock.patch(
+            "movie_keywords.entrypoint.movie_keywords.sys.stdin.isatty",
+            return_value=False):
+        with mock.patch(
+                "movie_keywords.entrypoint.movie_keywords.sys.stdin.read",
+                return_value="   \n"):
+            try:
+                movie_keywords.entrypoint.movie_keywords.main([])
+            except SystemExit as exit_error:
+                assert exit_error.code != 0
+            else:
+                raise AssertionError("expected SystemExit")
 
 
 @mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stderr", new_callable=io.StringIO)
@@ -206,6 +226,65 @@ def test_main_writes_one_json_line_per_tmdb_id(
     second_record = json.loads(stdout_lines[1])
     assert first_record["title"] == "Fight Club"
     assert second_record["title"] == "Inception"
+
+
+@mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stderr", new_callable=io.StringIO)
+@mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stdout", new_callable=io.StringIO)
+@mock.patch("movie_keywords.entrypoint.movie_keywords.movie_keywords.plot_tags.load_keybert_model")
+@mock.patch("movie_keywords.entrypoint.movie_keywords.movie_keywords.plot_tags.load_spacy_english_model")
+@mock.patch("movie_keywords.entrypoint.movie_keywords.movie_keywords.tmdb_client.TmdbClient")
+@mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stdin.isatty", return_value=False)
+@mock.patch(
+    "movie_keywords.entrypoint.movie_keywords.sys.stdin.read",
+    return_value="550 27205\n")
+def test_main_reads_whitespace_delimited_tmdb_ids_from_stdin(
+        mock_stdin_read,
+        mock_stdin_isatty,
+        mock_tmdb_client_class,
+        mock_load_spacy_english_model,
+        mock_load_keybert_model,
+        mock_stdout,
+        mock_stderr):
+    """movie_keywords reads TMDB IDs from redirected stdin when --tmdb-id is omitted."""
+
+    mock_tmdb_client = mock.Mock()
+    mock_tmdb_client.load_movie_indexable_record.side_effect = [
+        {
+            "title": "Fight Club",
+            "year": 1999,
+            "human_keywords": [],
+            "derived_tags": None,
+            "themes": None,
+            "topics": None,
+            "wikipedia": None,
+        },
+        {
+            "title": "Inception",
+            "year": 2010,
+            "human_keywords": [],
+            "derived_tags": None,
+            "themes": None,
+            "topics": None,
+            "wikipedia": None,
+        },
+    ]
+    mock_tmdb_client_class.return_value = mock_tmdb_client
+
+    exit_code = movie_keywords.entrypoint.movie_keywords.main([])
+
+    assert exit_code == 0
+    mock_stdin_isatty.assert_called_once_with()
+    mock_stdin_read.assert_called_once_with()
+    assert mock_tmdb_client.load_movie_indexable_record.call_count == 2
+    mock_tmdb_client.load_movie_indexable_record.assert_any_call(
+        550,
+        theme_score_threshold=movie_keywords.config.plot_themes.DEFAULT_THEME_SCORE_THRESHOLD,
+        tags_source=movie_keywords.config.plot_themes.DEFAULT_TAGS_SOURCE)
+    mock_tmdb_client.load_movie_indexable_record.assert_any_call(
+        27205,
+        theme_score_threshold=movie_keywords.config.plot_themes.DEFAULT_THEME_SCORE_THRESHOLD,
+        tags_source=movie_keywords.config.plot_themes.DEFAULT_TAGS_SOURCE)
+    assert len(mock_stdout.getvalue().splitlines()) == 2
 
 
 @mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stderr", new_callable=io.StringIO)

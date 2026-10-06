@@ -2,7 +2,7 @@
 
 ## movie_keywords
 
-- Requires at least one repeatable `--tmdb-id` flag (TMDB movie ID); omitting it is an error.
+- Requires at least one repeatable `--tmdb-id` flag (TMDB movie ID), or whitespace-delimited TMDB movie IDs on redirected stdin when `--tmdb-id` is omitted (stdin must not be a terminal).
 - Optional `--theme-score-threshold` flag sets the minimum relevance score when filtering plot topics into themes (default `0.39`; targets 5–10 themes).
 - `topics` are KeyBERT bigram/trigram keyphrases from the plot (top 25). `themes` are a threshold-filtered, validated subset of those same topic candidates, capped at 10 and backfilled to 5 when enough topics exist.
 - Optional `--tags` flag selects top-level `derived_tags`: spaCy POS tagging and noun phrases (`pos_tagging_and_noun_phrases_spacy`, default), plot-derived unigrams (`ngrams`), `movielens`, or embedded reference vocabularies (`harvard_general_inquirer`, `open_images`, `schema_org`, `unesco`). Reference vocabularies are embedded from distilled `reference_vocabularies/*/tags_descriptive.txt` labels.

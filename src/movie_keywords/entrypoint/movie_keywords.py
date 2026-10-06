@@ -23,7 +23,9 @@ def build_argument_parser():
         type=int,
         action="append",
         dest="tmdb_ids",
-        help="TMDB movie ID (repeat for multiple movies)")
+        help=(
+            "TMDB movie ID (repeat for multiple movies); "
+            "if omitted, read whitespace-delimited IDs from redirected stdin"))
     parser.add_argument(
         "--theme-score-threshold",
         type=float,
@@ -38,6 +40,47 @@ def build_argument_parser():
     return parser
 
 
+def load_tmdb_ids_from_redirected_stdin():
+    """Return TMDB movie IDs parsed from whitespace-delimited redirected stdin."""
+
+    if sys.stdin.isatty():
+        message = (
+            "stdin must be redirected when --tmdb-id is omitted; "
+            "pipe or redirect whitespace-delimited TMDB movie IDs")
+        raise ValueError(message)
+
+    stdin_text = sys.stdin.read()
+    token_texts = stdin_text.split()
+
+    if len(token_texts) < 1:
+        message = "no TMDB movie IDs on stdin"
+        raise ValueError(message)
+
+    tmdb_ids = []
+
+    for token_text in token_texts:
+        try:
+            tmdb_ids.append(int(token_text))
+        except ValueError as error:
+            message = "invalid TMDB movie ID on stdin: {token_text}".format(
+                token_text=token_text)
+            raise ValueError(message) from error
+
+    return tmdb_ids
+
+
+def resolve_tmdb_ids(parser, arguments):
+    """Return TMDB movie IDs from --tmdb-id flags or redirected stdin."""
+
+    if arguments.tmdb_ids is not None and len(arguments.tmdb_ids) > 0:
+        return arguments.tmdb_ids
+
+    try:
+        return load_tmdb_ids_from_redirected_stdin()
+    except ValueError as error:
+        parser.error(str(error))
+
+
 def main(argv=None):
     """Load movie indexable data from TMDB and print compact JSON lines to stdout."""
 
@@ -47,9 +90,7 @@ def main(argv=None):
     else:
         arguments = parser.parse_args(argv)
 
-    if arguments.tmdb_ids is None or len(arguments.tmdb_ids) < 1:
-        parser.error("at least one --tmdb-id is required")
-
+    tmdb_ids = resolve_tmdb_ids(parser, arguments)
     theme_score_threshold = arguments.theme_score_threshold
     tags_source = arguments.tags
 
@@ -62,7 +103,7 @@ def main(argv=None):
     tmdb_client = movie_keywords.tmdb_client.TmdbClient(
         api_key=movie_keywords.config.tmdb_client.TMDB_API_KEY)
 
-    for tmdb_id in arguments.tmdb_ids:
+    for tmdb_id in tmdb_ids:
 
         sys.stderr.write(
             "loading TMDB movie {tmdb_id}...\n".format(
