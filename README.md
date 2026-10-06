@@ -1,6 +1,6 @@
 # movie_keywords
 
-Fetch indexable title, release year, and keyword data for a TMDB movie and print pretty JSON.
+Fetch indexable title, release year, and keyword data for TMDB movies and print compact JSON lines (one object per `--tmdb-id`).
 
 ## Install
 
@@ -23,54 +23,32 @@ export TMDB_API_KEY=your_key_here
 ```bash
 ./script/build.sh
 export TMDB_API_KEY=your_key_here
-./script/run.sh 550
+./script/run.sh --tmdb-id 550
 ```
 
 ## Usage
 
 ```bash
-movie_keywords <tmdb_id> [--theme-score-threshold FLOAT] [--tags SOURCE]
+movie_keywords --tmdb-id ID [--tmdb-id ID ...] [--theme-score-threshold FLOAT] [--tags SOURCE]
 ```
+
+At least one `--tmdb-id` is required. Repeat `--tmdb-id` to process multiple movies in one run; spaCy and KeyBERT load once and stdout emits one compact JSON line per movie (JSONL-style).
 
 Optional `--tags` selects top-level `derived_tags` (default `pos_tagging_and_noun_phrases_spacy`). `themes` are derived from plot `topics` using `--theme-score-threshold` (default `0.39`, targets 5–10 themes).
 
 Example:
 
 ```bash
-movie_keywords 550
-movie_keywords 550 --theme-score-threshold 0.35
-movie_keywords 550 --tags ngrams --theme-score-threshold 0.45
+movie_keywords --tmdb-id 550
+movie_keywords --tmdb-id 27205 --tmdb-id 550
+movie_keywords --tmdb-id 550 --theme-score-threshold 0.35
+movie_keywords --tmdb-id 550 --tags ngrams --theme-score-threshold 0.45
 ```
 
-Example output:
+Example output (one line per movie; shown wrapped for readability):
 
 ```json
-{
-  "title": "Fight Club",
-  "year": 1999,
-  "human_keywords": [
-    "dual identity",
-    "support group"
-  ],
-  "derived_tags": [
-    "violence",
-    "identity"
-  ],
-  "themes": [
-    "fight club"
-  ],
-  "topics": [
-    "identity crisis"
-  ],
-  "wikipedia": {
-    "imdb_id": "tt0137523",
-    "imdb_url": "https://www.imdb.com/title/tt0137523/",
-    "wikidata_item_id": "Q190050",
-    "article_title": "Fight Club (film)",
-    "article_url": "https://en.wikipedia.org/wiki/Fight_Club_(film)",
-    "plot": "..."
-  }
-}
+{"title":"Fight Club","year":1999,"human_keywords":["dual identity","support group"],"derived_tags":["violence","identity"],"themes":["fight club"],"topics":["identity crisis"],"wikipedia":{"imdb_id":"tt0137523","imdb_url":"https://www.imdb.com/title/tt0137523/","wikidata_item_id":"Q190050","article_title":"Fight Club (film)","article_url":"https://en.wikipedia.org/wiki/Fight_Club_(film)","plot":"..."}}
 ```
 
 Plot-derived `derived_tags`, `themes`, and `topics` require KeyBERT (included in the Docker image). First run may download the sentence-transformers embedding model (~90MB). The default `derived_tags` source also requires the spaCy `en_core_web_sm` model (included in the Docker image; install locally with `python -m spacy download en_core_web_sm`).

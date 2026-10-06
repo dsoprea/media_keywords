@@ -417,6 +417,7 @@ def merge_keyphrase_score_pairs_by_chunk_frequency(
     return ranked_tag_score_pairs[:top_n]
 
 
+@functools.cache
 def load_keybert_model():
     """Return a KeyBERT model, raising a clear error when keybert is missing."""
 
@@ -427,6 +428,12 @@ def load_keybert_model():
             "keybert is required for plot tags") from error
 
     return keybert.KeyBERT()
+
+
+def clear_keybert_model_cache_for_tests():
+    """Clear the process-local KeyBERT model cache (for tests)."""
+
+    load_keybert_model.cache_clear()
 
 
 def extract_tags_from_plot_plaintext(

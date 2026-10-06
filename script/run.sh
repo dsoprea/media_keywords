@@ -8,12 +8,12 @@ SCRIPT_DIRECTORY_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 IMAGE_TAG="movie_keywords:latest"
 
 usage_help() {
-  echo "Usage: $(basename "$0") [OPTIONS] <tmdb_id>"
+  echo "Usage: $(basename "$0") [OPTIONS]"
   echo "  -h, --help    Show this help"
   echo ""
   echo "Requires TMDB_API_KEY in the environment and a built ${IMAGE_TAG} image."
   echo "Build the image with: ${SCRIPT_DIRECTORY_PATH}/build.sh"
-  echo "Forwards remaining arguments to movie_keywords (e.g. --theme-score-threshold 0.12)."
+  echo "Forwards arguments to movie_keywords (e.g. --tmdb-id 550 --tmdb-id 27205)."
 }
 
 die() {

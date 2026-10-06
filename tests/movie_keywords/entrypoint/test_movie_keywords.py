@@ -9,75 +9,20 @@ import movie_keywords.entrypoint.movie_keywords
 @mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stderr", new_callable=io.StringIO)
 @mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stdout.flush")
 @mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stdout", new_callable=io.StringIO)
+@mock.patch("movie_keywords.entrypoint.movie_keywords.movie_keywords.plot_tags.load_keybert_model")
+@mock.patch("movie_keywords.entrypoint.movie_keywords.movie_keywords.plot_tags.load_spacy_english_model")
 @mock.patch("movie_keywords.entrypoint.movie_keywords.movie_keywords.tmdb_client.TmdbClient")
-def test_main_writes_pretty_json_to_stdout(
+def test_main_writes_compact_json_line_to_stdout(
         mock_tmdb_client_class,
+        mock_load_spacy_english_model,
+        mock_load_keybert_model,
         mock_stdout,
         mock_stdout_flush,
         mock_stderr):
-    """movie_keywords prints title, year, and keywords as indented JSON."""
+    """movie_keywords prints title, year, and keywords as one compact JSON line."""
 
     mock_tmdb_client = mock.Mock()
-    mock_tmdb_client.load_tmdb_movie_data.return_value = {
-        "title": "Fight Club",
-        "year": 1999,
-        "human_keywords": [
-            "dual identity",
-            "support group",
-        ],
-        "imdb_id": "tt0137523",
-    }
-    mock_tmdb_client.load_english_wikipedia_sitelink_by_imdb_id.return_value = {
-        "wikidata_item_id": "Q190050",
-        "article_title": "Fight Club (film)",
-        "article_url": "https://en.wikipedia.org/wiki/Fight_Club_(film)",
-    }
-    mock_tmdb_client.load_plot_plaintext_for_article_title.return_value = "The narrator is bored."
-    mock_tmdb_client.load_plot_tag_texts.return_value = [
-        "violence",
-        "identity",
-    ]
-    mock_tmdb_client.load_plot_topic_score_pairs.return_value = [
-        ("identity crisis", 0.6),
-        ("fight club", 0.9),
-    ]
-    mock_tmdb_client.load_plot_topic_texts.return_value = [
-        "identity crisis",
-    ]
-    mock_tmdb_client.load_plot_theme_texts.return_value = [
-        "fight club",
-    ]
-    mock_tmdb_client_class.return_value = mock_tmdb_client
-
-    exit_code = movie_keywords.entrypoint.movie_keywords.main(["550"])
-
-    assert exit_code == 0
-    mock_tmdb_client.load_tmdb_movie_data.assert_called_once_with(550)
-    mock_tmdb_client.load_english_wikipedia_sitelink_by_imdb_id.assert_called_once_with(
-        "tt0137523")
-    mock_tmdb_client.load_plot_plaintext_for_article_title.assert_called_once_with(
-        "Fight Club (film)")
-    mock_tmdb_client.load_plot_tag_texts.assert_called_once_with(
-        "The narrator is bored.",
-        movie_keywords.config.plot_themes.DEFAULT_TAGS_SOURCE,
-        movie_keywords.config.plot_themes.DEFAULT_THEME_SCORE_THRESHOLD)
-    mock_tmdb_client.load_plot_topic_score_pairs.assert_called_once_with(
-        "The narrator is bored.")
-    mock_tmdb_client.load_plot_topic_texts.assert_called_once_with(
-        "The narrator is bored.",
-        topic_score_pairs=[
-            ("identity crisis", 0.6),
-            ("fight club", 0.9),
-        ])
-    mock_tmdb_client.load_plot_theme_texts.assert_called_once_with(
-        "The narrator is bored.",
-        movie_keywords.config.plot_themes.DEFAULT_THEME_SCORE_THRESHOLD,
-        topic_score_pairs=[
-            ("identity crisis", 0.6),
-            ("fight club", 0.9),
-        ])
-    parsed_output = json.loads(mock_stdout.getvalue())
-    assert parsed_output == {
+    mock_tmdb_client.load_movie_indexable_record.return_value = {
         "title": "Fight Club",
         "year": 1999,
         "human_keywords": [
@@ -103,83 +48,194 @@ def test_main_writes_pretty_json_to_stdout(
             "plot": "The narrator is bored.",
         },
     }
+    mock_tmdb_client_class.return_value = mock_tmdb_client
+
+    exit_code = movie_keywords.entrypoint.movie_keywords.main(["--tmdb-id", "550"])
+
+    assert exit_code == 0
+    mock_load_spacy_english_model.assert_called_once_with()
+    mock_load_keybert_model.assert_called_once_with()
+    mock_tmdb_client.load_movie_indexable_record.assert_called_once_with(
+        550,
+        theme_score_threshold=movie_keywords.config.plot_themes.DEFAULT_THEME_SCORE_THRESHOLD,
+        tags_source=movie_keywords.config.plot_themes.DEFAULT_TAGS_SOURCE)
+    stdout_text = mock_stdout.getvalue()
+    assert stdout_text.endswith("\n")
+    assert "\n" not in stdout_text.rstrip("\n")
+    parsed_output = json.loads(stdout_text.strip())
+    assert parsed_output == mock_tmdb_client.load_movie_indexable_record.return_value
     stderr_text = mock_stderr.getvalue()
+    assert "loading spaCy and KeyBERT models..." in stderr_text
     assert "loading TMDB movie 550..." in stderr_text
-    assert "resolving Wikidata and English Wikipedia for tt0137523..." in stderr_text
-    assert "loading Wikipedia plot for Fight Club (film)..." in stderr_text
-    assert "extracting plot tags..." in stderr_text
-    assert "extracting plot topics..." in stderr_text
-    assert "extracting plot themes from topics..." in stderr_text
-    assert "writing JSON to stdout..." in stderr_text
     mock_stdout_flush.assert_not_called()
 
 
 @mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stderr", new_callable=io.StringIO)
 @mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stdout", new_callable=io.StringIO)
+@mock.patch("movie_keywords.entrypoint.movie_keywords.movie_keywords.plot_tags.load_keybert_model")
+@mock.patch("movie_keywords.entrypoint.movie_keywords.movie_keywords.plot_tags.load_spacy_english_model")
 @mock.patch("movie_keywords.entrypoint.movie_keywords.movie_keywords.tmdb_client.TmdbClient")
 def test_main_passes_tags_source_ngrams_to_tag_extraction(
         mock_tmdb_client_class,
+        mock_load_spacy_english_model,
+        mock_load_keybert_model,
         mock_stdout,
         mock_stderr):
-    """movie_keywords passes tags_source ngrams to plot tag extraction."""
+    """movie_keywords passes tags_source ngrams to load_movie_indexable_record."""
 
     mock_tmdb_client = mock.Mock()
-    mock_tmdb_client.load_tmdb_movie_data.return_value = {
+    mock_tmdb_client.load_movie_indexable_record.return_value = {
         "title": "Fight Club",
         "year": 1999,
         "human_keywords": [],
-        "imdb_id": "tt0137523",
+        "derived_tags": [],
+        "themes": [],
+        "topics": [],
+        "wikipedia": None,
     }
-    mock_tmdb_client.load_english_wikipedia_sitelink_by_imdb_id.return_value = {
-        "wikidata_item_id": "Q190050",
-        "article_title": "Fight Club (film)",
-        "article_url": "https://en.wikipedia.org/wiki/Fight_Club_(film)",
-    }
-    mock_tmdb_client.load_plot_plaintext_for_article_title.return_value = "The narrator is bored."
-    mock_tmdb_client.load_plot_tag_texts.return_value = []
-    mock_tmdb_client.load_plot_topic_score_pairs.return_value = []
-    mock_tmdb_client.load_plot_topic_texts.return_value = []
-    mock_tmdb_client.load_plot_theme_texts.return_value = []
     mock_tmdb_client_class.return_value = mock_tmdb_client
 
     exit_code = movie_keywords.entrypoint.movie_keywords.main(
-        ["550", "--tags", "ngrams"])
+        ["--tmdb-id", "550", "--tags", "ngrams"])
 
     assert exit_code == 0
-    mock_tmdb_client.load_plot_tag_texts.assert_called_once_with(
-        "The narrator is bored.",
-        "ngrams",
-        movie_keywords.config.plot_themes.DEFAULT_THEME_SCORE_THRESHOLD)
+    mock_tmdb_client.load_movie_indexable_record.assert_called_once_with(
+        550,
+        theme_score_threshold=movie_keywords.config.plot_themes.DEFAULT_THEME_SCORE_THRESHOLD,
+        tags_source="ngrams")
 
 
 @mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stderr", new_callable=io.StringIO)
 @mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stdout", new_callable=io.StringIO)
+@mock.patch("movie_keywords.entrypoint.movie_keywords.movie_keywords.plot_tags.load_keybert_model")
+@mock.patch("movie_keywords.entrypoint.movie_keywords.movie_keywords.plot_tags.load_spacy_english_model")
 @mock.patch("movie_keywords.entrypoint.movie_keywords.movie_keywords.tmdb_client.TmdbClient")
-def test_main_skips_wikipedia_progress_when_imdb_id_missing(
+def test_main_skips_wikipedia_when_imdb_id_missing(
         mock_tmdb_client_class,
+        mock_load_spacy_english_model,
+        mock_load_keybert_model,
         mock_stdout,
         mock_stderr):
-    """movie_keywords omits Wikipedia progress when TMDB has no IMDb ID."""
+    """movie_keywords emits null wikipedia when TMDB has no IMDb ID."""
 
     mock_tmdb_client = mock.Mock()
-    mock_tmdb_client.load_tmdb_movie_data.return_value = {
+    mock_tmdb_client.load_movie_indexable_record.return_value = {
         "title": "Fight Club",
         "year": 1999,
         "human_keywords": [],
-        "imdb_id": None,
+        "derived_tags": None,
+        "themes": None,
+        "topics": None,
+        "wikipedia": None,
     }
     mock_tmdb_client_class.return_value = mock_tmdb_client
 
-    exit_code = movie_keywords.entrypoint.movie_keywords.main(["550"])
+    exit_code = movie_keywords.entrypoint.movie_keywords.main(["--tmdb-id", "550"])
 
     assert exit_code == 0
-    mock_tmdb_client.load_english_wikipedia_sitelink_by_imdb_id.assert_not_called()
-    parsed_output = json.loads(mock_stdout.getvalue())
+    parsed_output = json.loads(mock_stdout.getvalue().strip())
     assert parsed_output["wikipedia"] is None
     assert parsed_output["derived_tags"] is None
-    assert parsed_output["themes"] is None
-    assert parsed_output["topics"] is None
     stderr_text = mock_stderr.getvalue()
     assert "loading TMDB movie 550..." in stderr_text
-    assert "resolving Wikidata" not in stderr_text
-    assert "writing JSON to stdout..." in stderr_text
+
+
+def test_main_requires_at_least_one_tmdb_id():
+    """movie_keywords exits with an error when no --tmdb-id is given."""
+
+    try:
+        movie_keywords.entrypoint.movie_keywords.main([])
+    except SystemExit as exit_error:
+        assert exit_error.code != 0
+    else:
+        raise AssertionError("expected SystemExit")
+
+    try:
+        movie_keywords.entrypoint.movie_keywords.main(
+            ["--theme-score-threshold", "0.35"])
+    except SystemExit as exit_error:
+        assert exit_error.code != 0
+    else:
+        raise AssertionError("expected SystemExit")
+
+
+@mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stderr", new_callable=io.StringIO)
+@mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stdout", new_callable=io.StringIO)
+@mock.patch("movie_keywords.entrypoint.movie_keywords.movie_keywords.plot_tags.load_keybert_model")
+@mock.patch("movie_keywords.entrypoint.movie_keywords.movie_keywords.plot_tags.load_spacy_english_model")
+@mock.patch("movie_keywords.entrypoint.movie_keywords.movie_keywords.tmdb_client.TmdbClient")
+def test_main_writes_one_json_line_per_tmdb_id(
+        mock_tmdb_client_class,
+        mock_load_spacy_english_model,
+        mock_load_keybert_model,
+        mock_stdout,
+        mock_stderr):
+    """movie_keywords prints one compact JSON line per --tmdb-id."""
+
+    mock_tmdb_client = mock.Mock()
+    mock_tmdb_client.load_movie_indexable_record.side_effect = [
+        {
+            "title": "Fight Club",
+            "year": 1999,
+            "human_keywords": [],
+            "derived_tags": None,
+            "themes": None,
+            "topics": None,
+            "wikipedia": None,
+        },
+        {
+            "title": "Inception",
+            "year": 2010,
+            "human_keywords": [],
+            "derived_tags": None,
+            "themes": None,
+            "topics": None,
+            "wikipedia": None,
+        },
+    ]
+    mock_tmdb_client_class.return_value = mock_tmdb_client
+
+    exit_code = movie_keywords.entrypoint.movie_keywords.main(
+        ["--tmdb-id", "550", "--tmdb-id", "27205"])
+
+    assert exit_code == 0
+    assert mock_tmdb_client.load_movie_indexable_record.call_count == 2
+    stdout_lines = mock_stdout.getvalue().splitlines()
+    assert len(stdout_lines) == 2
+    first_record = json.loads(stdout_lines[0])
+    second_record = json.loads(stdout_lines[1])
+    assert first_record["title"] == "Fight Club"
+    assert second_record["title"] == "Inception"
+
+
+@mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stderr", new_callable=io.StringIO)
+@mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stdout", new_callable=io.StringIO)
+@mock.patch("movie_keywords.entrypoint.movie_keywords.movie_keywords.plot_tags.load_keybert_model")
+@mock.patch("movie_keywords.entrypoint.movie_keywords.movie_keywords.plot_tags.load_spacy_english_model")
+@mock.patch("movie_keywords.entrypoint.movie_keywords.movie_keywords.tmdb_client.TmdbClient")
+def test_main_warms_up_nlp_models_once(
+        mock_tmdb_client_class,
+        mock_load_spacy_english_model,
+        mock_load_keybert_model,
+        mock_stdout,
+        mock_stderr):
+    """movie_keywords loads spaCy and KeyBERT once before processing multiple IDs."""
+
+    mock_tmdb_client = mock.Mock()
+    mock_tmdb_client.load_movie_indexable_record.return_value = {
+        "title": "Fight Club",
+        "year": 1999,
+        "human_keywords": [],
+        "derived_tags": None,
+        "themes": None,
+        "topics": None,
+        "wikipedia": None,
+    }
+    mock_tmdb_client_class.return_value = mock_tmdb_client
+
+    movie_keywords.entrypoint.movie_keywords.main(
+        ["--tmdb-id", "550", "--tmdb-id", "27205"])
+
+    assert mock_load_spacy_english_model.call_count == 1
+    assert mock_load_keybert_model.call_count == 1
+    assert mock_tmdb_client.load_movie_indexable_record.call_count == 2
