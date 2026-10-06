@@ -1,6 +1,6 @@
 # movie_keywords
 
-Fetch indexable title, release year, and keyword data for TMDB movies and print compact JSON lines (one object per `--tmdb-id`).
+Fetch indexable title, release year, and keyword data for movies and print compact JSON lines (one object per `--id`).
 
 ## Install
 
@@ -23,27 +23,29 @@ export TMDB_API_KEY=your_key_here
 ```bash
 ./script/build.sh
 export TMDB_API_KEY=your_key_here
-./script/run.sh --tmdb-id 550
+./script/run.sh --tmdb-backend --id 550
 ```
 
 ## Usage
 
 ```bash
-movie_keywords [--tmdb-id ID ...] [--theme-score-threshold FLOAT] [--tags SOURCE]
+movie_keywords [--tmdb-backend] [--id ID ...] [--theme-score-threshold FLOAT] [--tags SOURCE]
 ```
 
-Provide at least one `--tmdb-id`, or omit it and pipe whitespace-delimited TMDB movie IDs on **redirected stdin** (not an interactive terminal). Repeat `--tmdb-id` or list multiple IDs on stdin to process several movies in one run; spaCy and KeyBERT load once and stdout emits one compact JSON line per movie (JSONL-style).
+The default movie ID backend is TMDB. Pass **`--tmdb-backend`** explicitly in scripts and automation so a future default backend change does not break existing integrations.
+
+Provide at least one **`--id`**, or omit it and pipe whitespace-delimited movie IDs on **redirected stdin** (not an interactive terminal). Repeat **`--id`** or list multiple IDs on stdin to process several movies in one run; spaCy and KeyBERT load once and stdout emits one compact JSON line per movie (JSONL-style).
 
 Optional `--tags` selects top-level `derived_tags` (default `pos_tagging_and_noun_phrases_spacy`). `themes` are derived from plot `topics` using `--theme-score-threshold` (default `0.39`, targets 5–10 themes).
 
 Example:
 
 ```bash
-movie_keywords --tmdb-id 550
-movie_keywords --tmdb-id 27205 --tmdb-id 550
-echo "550 27205" | movie_keywords
-movie_keywords --tmdb-id 550 --theme-score-threshold 0.35
-movie_keywords --tmdb-id 550 --tags ngrams --theme-score-threshold 0.45
+movie_keywords --tmdb-backend --id 550
+movie_keywords --tmdb-backend --id 27205 --id 550
+echo "550 27205" | movie_keywords --tmdb-backend
+movie_keywords --tmdb-backend --id 550 --theme-score-threshold 0.35
+movie_keywords --tmdb-backend --id 550 --tags ngrams --theme-score-threshold 0.45
 ```
 
 Example output (one line per movie; shown wrapped for readability):

@@ -8,6 +8,8 @@ import movie_keywords.config.tmdb_client
 import movie_keywords.plot_tags
 import movie_keywords.tmdb_client
 
+_TMDB_BACKEND_NAME = "tmdb"
+
 
 def build_argument_parser():
     """Build argparse for the movie_keywords command."""
@@ -16,16 +18,22 @@ def build_argument_parser():
         prog=movie_keywords.config.entrypoint.movie_keywords.PROG_NAME,
         description=(
             "Retrieve title, release year, keywords, and English Wikipedia plot "
-            "for TMDB movies and print compact JSON lines on stdout"))
+            "for movies and print compact JSON lines on stdout"))
 
     parser.add_argument(
-        "--tmdb-id",
+        "--id",
         type=int,
         action="append",
-        dest="tmdb_ids",
+        dest="movie_ids",
         help=(
-            "TMDB movie ID (repeat for multiple movies); "
+            "Movie ID for the selected backend (repeat for multiple movies); "
             "if omitted, read whitespace-delimited IDs from redirected stdin"))
+    parser.add_argument(
+        "--tmdb-backend",
+        action="store_true",
+        help=(
+            "Interpret --id and stdin tokens as TMDB movie IDs "
+            "(default backend today; pass explicitly to stay compatible if the default changes)"))
     parser.add_argument(
         "--theme-score-threshold",
         type=float,
@@ -40,49 +48,58 @@ def build_argument_parser():
     return parser
 
 
-def load_tmdb_ids_from_redirected_stdin():
-    """Return TMDB movie IDs parsed from whitespace-delimited redirected stdin."""
+def resolve_movie_backend(parser, arguments):
+    """Return the movie ID backend for this invocation."""
+
+    if arguments.tmdb_backend:
+        return _TMDB_BACKEND_NAME
+
+    return _TMDB_BACKEND_NAME
+
+
+def load_movie_ids_from_redirected_stdin():
+    """Return movie IDs parsed from whitespace-delimited redirected stdin."""
 
     if sys.stdin.isatty():
         message = (
-            "stdin must be redirected when --tmdb-id is omitted; "
-            "pipe or redirect whitespace-delimited TMDB movie IDs")
+            "stdin must be redirected when --id is omitted; "
+            "pipe or redirect whitespace-delimited movie IDs")
         raise ValueError(message)
 
     stdin_text = sys.stdin.read()
     token_texts = stdin_text.split()
 
     if len(token_texts) < 1:
-        message = "no TMDB movie IDs on stdin"
+        message = "no movie IDs on stdin"
         raise ValueError(message)
 
-    tmdb_ids = []
+    movie_ids = []
 
     for token_text in token_texts:
         try:
-            tmdb_ids.append(int(token_text))
+            movie_ids.append(int(token_text))
         except ValueError as error:
-            message = "invalid TMDB movie ID on stdin: {token_text}".format(
+            message = "invalid movie ID on stdin: {token_text}".format(
                 token_text=token_text)
             raise ValueError(message) from error
 
-    return tmdb_ids
+    return movie_ids
 
 
-def resolve_tmdb_ids(parser, arguments):
-    """Return TMDB movie IDs from --tmdb-id flags or redirected stdin."""
+def resolve_movie_ids(parser, arguments):
+    """Return movie IDs from --id flags or redirected stdin."""
 
-    if arguments.tmdb_ids is not None and len(arguments.tmdb_ids) > 0:
-        return arguments.tmdb_ids
+    if arguments.movie_ids is not None and len(arguments.movie_ids) > 0:
+        return arguments.movie_ids
 
     try:
-        return load_tmdb_ids_from_redirected_stdin()
+        return load_movie_ids_from_redirected_stdin()
     except ValueError as error:
         parser.error(str(error))
 
 
 def main(argv=None):
-    """Load movie indexable data from TMDB and print compact JSON lines to stdout."""
+    """Load movie indexable data and print compact JSON lines to stdout."""
 
     parser = build_argument_parser()
     if argv is None:
@@ -90,9 +107,15 @@ def main(argv=None):
     else:
         arguments = parser.parse_args(argv)
 
-    tmdb_ids = resolve_tmdb_ids(parser, arguments)
+    movie_backend = resolve_movie_backend(parser, arguments)
+    movie_ids = resolve_movie_ids(parser, arguments)
     theme_score_threshold = arguments.theme_score_threshold
     tags_source = arguments.tags
+
+    if movie_backend != _TMDB_BACKEND_NAME:
+        parser.error(
+            "unsupported movie backend: {movie_backend}".format(
+                movie_backend=movie_backend))
 
     # Load spaCy and KeyBERT once for all movies in this process.
 
@@ -103,7 +126,7 @@ def main(argv=None):
     tmdb_client = movie_keywords.tmdb_client.TmdbClient(
         api_key=movie_keywords.config.tmdb_client.TMDB_API_KEY)
 
-    for tmdb_id in tmdb_ids:
+    for tmdb_id in movie_ids:
 
         sys.stderr.write(
             "loading TMDB movie {tmdb_id}...\n".format(

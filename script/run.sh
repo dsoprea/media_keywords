@@ -13,7 +13,7 @@ usage_help() {
   echo ""
   echo "Requires TMDB_API_KEY in the environment and a built ${IMAGE_TAG} image."
   echo "Build the image with: ${SCRIPT_DIRECTORY_PATH}/build.sh"
-  echo "Forwards arguments to movie_keywords (e.g. --tmdb-id 550 --tmdb-id 27205)."
+  echo "Forwards arguments to movie_keywords (e.g. --tmdb-backend --id 550 --id 27205)."
 }
 
 die() {
