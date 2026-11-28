@@ -3,12 +3,11 @@ import json
 import sys
 
 import movie_keywords.config.entrypoint.movie_keywords
-import movie_keywords.config.plot_themes
-import movie_keywords.config.tmdb_client
-import movie_keywords.plot_tags
-import movie_keywords.tmdb_client
-
-_TMDB_BACKEND_NAME = "tmdb"
+import movie_keywords.config.keywords_llm
+import movie_keywords.imdb_mpaa
+import movie_keywords.keywords_llm
+import movie_keywords.srt_cue
+import movie_keywords.subtitle_dialogue
 
 
 def build_argument_parser():
@@ -17,89 +16,26 @@ def build_argument_parser():
     parser = argparse.ArgumentParser(
         prog=movie_keywords.config.entrypoint.movie_keywords.PROG_NAME,
         description=(
-            "Retrieve title, release year, keywords, and English Wikipedia plot "
-            "for movies and print compact JSON lines on stdout"))
+            "Extract tags (exclusively from asset/tags.txt), themes, and "
+            "Common Sense Media-style positive and negative content notes "
+            "from a scrubbed SubRip file via an LLM; optionally attach "
+            "official IMDb MPAA fields"))
 
     parser.add_argument(
-        "--id",
-        type=int,
-        action="append",
-        dest="movie_ids",
+        "srt_filepath",
+        help="Scrubbed SubRip filepath")
+    parser.add_argument(
+        "--imdb-id",
+        metavar="IMDB_ID",
         help=(
-            "Movie ID for the selected backend (repeat for multiple movies); "
-            "if omitted, read whitespace-delimited IDs from redirected stdin"))
-    parser.add_argument(
-        "--tmdb-backend",
-        action="store_true",
-        help=(
-            "Interpret --id and stdin tokens as TMDB movie IDs "
-            "(default backend today; pass explicitly to stay compatible if the default changes)"))
-    parser.add_argument(
-        "--theme-score-threshold",
-        type=float,
-        default=movie_keywords.config.plot_themes.DEFAULT_THEME_SCORE_THRESHOLD,
-        help="Minimum theme relevance score when filtering plot topics into themes (default: %(default)s; targets 5–10 themes)")
-    parser.add_argument(
-        "--tags",
-        choices=movie_keywords.config.plot_themes.TAGS_SOURCE_CHOICES,
-        default=movie_keywords.config.plot_themes.DEFAULT_TAGS_SOURCE,
-        help="Tag candidate source: spaCy POS and noun phrases (pos_tagging_and_noun_phrases_spacy, default), plot-derived unigrams (ngrams), movielens, or an embedded reference vocabulary")
+            "IMDb title ID (tt… or digits); when set, load official "
+            "mpaa_rating and mpaa_explanation from IMDb"))
 
     return parser
 
 
-def resolve_movie_backend(parser, arguments):
-    """Return the movie ID backend for this invocation."""
-
-    if arguments.tmdb_backend:
-        return _TMDB_BACKEND_NAME
-
-    return _TMDB_BACKEND_NAME
-
-
-def load_movie_ids_from_redirected_stdin():
-    """Return movie IDs parsed from whitespace-delimited redirected stdin."""
-
-    if sys.stdin.isatty():
-        message = (
-            "stdin must be redirected when --id is omitted; "
-            "pipe or redirect whitespace-delimited movie IDs")
-        raise ValueError(message)
-
-    stdin_text = sys.stdin.read()
-    token_texts = stdin_text.split()
-
-    if len(token_texts) < 1:
-        message = "no movie IDs on stdin"
-        raise ValueError(message)
-
-    movie_ids = []
-
-    for token_text in token_texts:
-        try:
-            movie_ids.append(int(token_text))
-        except ValueError as error:
-            message = "invalid movie ID on stdin: {token_text}".format(
-                token_text=token_text)
-            raise ValueError(message) from error
-
-    return movie_ids
-
-
-def resolve_movie_ids(parser, arguments):
-    """Return movie IDs from --id flags or redirected stdin."""
-
-    if arguments.movie_ids is not None and len(arguments.movie_ids) > 0:
-        return arguments.movie_ids
-
-    try:
-        return load_movie_ids_from_redirected_stdin()
-    except ValueError as error:
-        parser.error(str(error))
-
-
 def main(argv=None):
-    """Load movie indexable data and print compact JSON lines to stdout."""
+    """Extract LLM keyword metadata from one scrubbed SubRip file."""
 
     parser = build_argument_parser()
     if argv is None:
@@ -107,39 +43,118 @@ def main(argv=None):
     else:
         arguments = parser.parse_args(argv)
 
-    movie_backend = resolve_movie_backend(parser, arguments)
-    movie_ids = resolve_movie_ids(parser, arguments)
-    theme_score_threshold = arguments.theme_score_threshold
-    tags_source = arguments.tags
+    # Load cues and build the contiguous dialogue body for the LLM attachment.
+    sys.stderr.write(
+        "loading SubRip cues from {srt_filepath}...\n".format(
+            srt_filepath=arguments.srt_filepath))
+    sys.stderr.flush()
+    cue_records = movie_keywords.srt_cue.load_srt_cue_records_from_filepath(
+        arguments.srt_filepath)
 
-    if movie_backend != _TMDB_BACKEND_NAME:
-        parser.error(
-            "unsupported movie backend: {movie_backend}".format(
-                movie_backend=movie_backend))
+    sys.stderr.write("building contiguous dialogue text...\n")
+    sys.stderr.flush()
+    document_text = \
+        movie_keywords.subtitle_dialogue.build_document_text_from_cue_records(
+            cue_records)
 
-    # Load spaCy and KeyBERT once for all movies in this process.
+    # Resolve provider, then run the Gemini upload + generate + parse path.
+    sys.stderr.write("resolving LLM provider...\n")
+    sys.stderr.flush()
+    provider_name = movie_keywords.keywords_llm.resolve_llm_provider_name()
 
-    sys.stderr.write("loading spaCy and KeyBERT models...\n")
-    movie_keywords.plot_tags.load_spacy_english_model()
-    movie_keywords.plot_tags.load_keybert_model()
+    if provider_name != movie_keywords.config.keywords_llm.LLM_PROVIDER_GEMINI:
+        raise ValueError(
+            "unsupported LLM provider {provider_name!r}".format(
+                provider_name=provider_name))
 
-    tmdb_client = movie_keywords.tmdb_client.TmdbClient(
-        api_key=movie_keywords.config.tmdb_client.TMDB_API_KEY)
+    sys.stderr.write("creating Gemini client...\n")
+    sys.stderr.flush()
+    client = movie_keywords.keywords_llm.create_gemini_client()
 
-    for tmdb_id in movie_ids:
+    sys.stderr.write("resolving tags vocabulary filepath...\n")
+    sys.stderr.flush()
+    tags_vocabulary_filepath = \
+        movie_keywords.keywords_llm.resolve_tags_vocabulary_filepath()
+
+    sys.stderr.write("writing temporary dialogue attachment...\n")
+    sys.stderr.flush()
+    temporary_directory_path, document_txt_filepath = \
+        movie_keywords.keywords_llm.write_temporary_dialogue_txt(document_text)
+
+    try:
+        sys.stderr.write("uploading dialogue attachment to Gemini...\n")
+        sys.stderr.flush()
+        uploaded_dialogue_file = movie_keywords.keywords_llm.upload_gemini_file(
+            client,
+            document_txt_filepath)
 
         sys.stderr.write(
-            "loading TMDB movie {tmdb_id}...\n".format(
-                tmdb_id=tmdb_id))
-        indexable_record = tmdb_client.load_movie_indexable_record(
-            tmdb_id,
-            theme_score_threshold=theme_score_threshold,
-            tags_source=tags_source)
-        output_text = json.dumps(
-            indexable_record,
-            ensure_ascii=False)
-        sys.stdout.write(output_text)
-        sys.stdout.write("\n")
+            "uploading tags vocabulary attachment from {tags_vocabulary_filepath}...\n".format(
+                tags_vocabulary_filepath=tags_vocabulary_filepath))
+        sys.stderr.flush()
+        uploaded_tags_vocabulary_file = \
+            movie_keywords.keywords_llm.upload_gemini_file(
+                client,
+                tags_vocabulary_filepath)
+
+        sys.stderr.write(
+            "generating keywords with Gemini model {model_name}...\n".format(
+                model_name=movie_keywords.config.keywords_llm.GEMINI_MODEL_NAME))
+        sys.stderr.flush()
+        response_text = \
+            movie_keywords.keywords_llm.generate_gemini_keywords_response_text(
+                client,
+                uploaded_dialogue_file,
+                uploaded_tags_vocabulary_file)
+
+        sys.stderr.write("parsing LLM JSON response...\n")
+        sys.stderr.flush()
+        response_record = \
+            movie_keywords.keywords_llm.parse_keywords_llm_response_text(
+                response_text)
+    finally:
+        movie_keywords.keywords_llm.remove_temporary_directory(
+            temporary_directory_path)
+
+    # Never keep LLM-invented MPAA keys; only IMDb may supply them.
+    try:
+        del response_record[
+            movie_keywords.config.keywords_llm.RESPONSE_KEY_MPAA_RATING]
+    except KeyError:
+        pass
+
+    try:
+        del response_record[
+            movie_keywords.config.keywords_llm.RESPONSE_KEY_MPAA_EXPLANATION]
+    except KeyError:
+        pass
+
+    # Record the exact Gemini instruction text used for this run.
+    response_record[
+        movie_keywords.config.keywords_llm.RESPONSE_KEY_PROMPT] = \
+        movie_keywords.config.keywords_llm.KEYWORDS_LLM_PROMPT
+
+    # Official MPAA fields come only from IMDb when --imdb-id is supplied.
+    if arguments.imdb_id is not None:
+        sys.stderr.write(
+            "loading official MPAA fields from IMDb id {imdb_id}...\n".format(
+                imdb_id=arguments.imdb_id))
+        sys.stderr.flush()
+        mpaa_record = \
+            movie_keywords.imdb_mpaa.load_official_mpaa_record_from_imdb_id(
+                arguments.imdb_id)
+        response_record.update(mpaa_record)
+
+    sys.stderr.write("writing movie_keywords JSON to stdout...\n")
+    sys.stderr.flush()
+    json_text = json.dumps(
+        response_record,
+        ensure_ascii=False,
+        indent=2,
+        sort_keys=True)
+    sys.stdout.write(json_text)
+    sys.stdout.write("\n\n")
+    sys.stdout.flush()
 
     return 0
 

@@ -8,12 +8,13 @@ SCRIPT_DIRECTORY_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 IMAGE_TAG="movie_keywords:latest"
 
 usage_help() {
-  echo "Usage: $(basename "$0") [OPTIONS]"
+  echo "Usage: $(basename "$0") SRT_FILEPATH [flags...]"
   echo "  -h, --help    Show this help"
   echo ""
-  echo "Requires TMDB_API_KEY in the environment and a built ${IMAGE_TAG} image."
+  echo "Requires GEMINI_API_SECRET in the environment and a built ${IMAGE_TAG} image."
   echo "Build the image with: ${SCRIPT_DIRECTORY_PATH}/build.sh"
-  echo "Forwards arguments to movie_keywords (e.g. --tmdb-backend --id 550 --id 27205)."
+  echo "Bind-mounts SRT_FILEPATH read-only at the same absolute path inside the container."
+  echo "Forwards extra flags (for example --imdb-id) after SRT_FILEPATH."
 }
 
 die() {
@@ -38,13 +39,21 @@ if [[ $# -lt 1 ]]; then
   exit 1
 fi
 
-if [[ -z "${TMDB_API_KEY:-}" ]]; then
-  die "TMDB_API_KEY is not set"
+SRT_FILEPATH="$(readlink -f "$1")"
+shift
+
+DOCKER_ARGUMENTS=(-v "${SRT_FILEPATH}:${SRT_FILEPATH}:ro")
+
+if [[ -n "${GEMINI_API_SECRET:-}" ]]; then
+  DOCKER_ARGUMENTS+=(-e "GEMINI_API_SECRET=${GEMINI_API_SECRET}")
+else
+  die "GEMINI_API_SECRET is not set"
 fi
 
 if ! docker run --rm \
-  -e "TMDB_API_KEY=${TMDB_API_KEY}" \
+  "${DOCKER_ARGUMENTS[@]}" \
   "${IMAGE_TAG}" \
+  "$SRT_FILEPATH" \
   "$@"; then
   die "docker run failed image_tag=${IMAGE_TAG}"
 fi

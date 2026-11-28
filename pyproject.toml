@@ -5,14 +5,12 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "movie_keywords"
 version = "0.1.0"
-description = "Retrieve indexable title, year, and keyword data for a TMDB movie"
+description = "Extract LLM-backed movie tags, themes, and content notes from scrubbed subtitle dialogue"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "keybert>=0.8",
-    "requests>=2.28",
-    "spacy>=3.7",
-    "tmdbsimple>=2.9",
+    "google-genai>=1.0",
+    "imdbinfo>=0.16",
 ]
 
 [project.optional-dependencies]

@@ -2,355 +2,372 @@ import io
 import json
 from unittest import mock
 
-import movie_keywords.config.plot_themes
+import movie_keywords.config.keywords_llm
 import movie_keywords.entrypoint.movie_keywords
 
 
-@mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stderr", new_callable=io.StringIO)
 @mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stdout.flush")
 @mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stdout", new_callable=io.StringIO)
-@mock.patch("movie_keywords.entrypoint.movie_keywords.movie_keywords.plot_tags.load_keybert_model")
-@mock.patch("movie_keywords.entrypoint.movie_keywords.movie_keywords.plot_tags.load_spacy_english_model")
-@mock.patch("movie_keywords.entrypoint.movie_keywords.movie_keywords.tmdb_client.TmdbClient")
-def test_main_writes_compact_json_line_to_stdout(
-        mock_tmdb_client_class,
-        mock_load_spacy_english_model,
-        mock_load_keybert_model,
-        mock_stdout,
-        mock_stdout_flush,
-        mock_stderr):
-    """movie_keywords prints title, year, and keywords as one compact JSON line."""
-
-    mock_tmdb_client = mock.Mock()
-    mock_tmdb_client.load_movie_indexable_record.return_value = {
-        "title": "Fight Club",
-        "year": 1999,
-        "human_keywords": [
-            "dual identity",
-            "support group",
-        ],
-        "derived_tags": [
-            "violence",
-            "identity",
-        ],
-        "themes": [
-            "fight club",
-        ],
-        "topics": [
-            "identity crisis",
-        ],
-        "wikipedia": {
-            "imdb_id": "tt0137523",
-            "imdb_url": "https://www.imdb.com/title/tt0137523/",
-            "wikidata_item_id": "Q190050",
-            "article_title": "Fight Club (film)",
-            "article_url": "https://en.wikipedia.org/wiki/Fight_Club_(film)",
-            "plot": "The narrator is bored.",
-        },
-    }
-    mock_tmdb_client_class.return_value = mock_tmdb_client
-
-    exit_code = movie_keywords.entrypoint.movie_keywords.main(
-        ["--tmdb-backend", "--id", "550"])
-
-    assert exit_code == 0
-    mock_load_spacy_english_model.assert_called_once_with()
-    mock_load_keybert_model.assert_called_once_with()
-    mock_tmdb_client.load_movie_indexable_record.assert_called_once_with(
-        550,
-        theme_score_threshold=movie_keywords.config.plot_themes.DEFAULT_THEME_SCORE_THRESHOLD,
-        tags_source=movie_keywords.config.plot_themes.DEFAULT_TAGS_SOURCE)
-    stdout_text = mock_stdout.getvalue()
-    assert stdout_text.endswith("\n")
-    assert "\n" not in stdout_text.rstrip("\n")
-    parsed_output = json.loads(stdout_text.strip())
-    assert parsed_output == mock_tmdb_client.load_movie_indexable_record.return_value
-    stderr_text = mock_stderr.getvalue()
-    assert "loading spaCy and KeyBERT models..." in stderr_text
-    assert "loading TMDB movie 550..." in stderr_text
-    mock_stdout_flush.assert_not_called()
-
-
 @mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stderr", new_callable=io.StringIO)
-@mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stdout", new_callable=io.StringIO)
-@mock.patch("movie_keywords.entrypoint.movie_keywords.movie_keywords.plot_tags.load_keybert_model")
-@mock.patch("movie_keywords.entrypoint.movie_keywords.movie_keywords.plot_tags.load_spacy_english_model")
-@mock.patch("movie_keywords.entrypoint.movie_keywords.movie_keywords.tmdb_client.TmdbClient")
-def test_main_defaults_to_tmdb_backend_without_tmdb_backend_flag(
-        mock_tmdb_client_class,
-        mock_load_spacy_english_model,
-        mock_load_keybert_model,
+@mock.patch("movie_keywords.keywords_llm.remove_temporary_directory")
+@mock.patch("movie_keywords.keywords_llm.parse_keywords_llm_response_text")
+@mock.patch("movie_keywords.keywords_llm.generate_gemini_keywords_response_text")
+@mock.patch("movie_keywords.keywords_llm.upload_gemini_file")
+@mock.patch("movie_keywords.keywords_llm.resolve_tags_vocabulary_filepath")
+@mock.patch("movie_keywords.keywords_llm.write_temporary_dialogue_txt")
+@mock.patch("movie_keywords.keywords_llm.create_gemini_client")
+@mock.patch("movie_keywords.keywords_llm.resolve_llm_provider_name")
+@mock.patch("movie_keywords.subtitle_dialogue.build_document_text_from_cue_records")
+@mock.patch("movie_keywords.srt_cue.load_srt_cue_records_from_filepath")
+def test_keywords_llm_main_writes_json_dictionary_to_stdout(
+        mock_load_srt_cue_records_from_filepath,
+        mock_build_document_text_from_cue_records,
+        mock_resolve_llm_provider_name,
+        mock_create_gemini_client,
+        mock_write_temporary_dialogue_txt,
+        mock_resolve_tags_vocabulary_filepath,
+        mock_upload_gemini_file,
+        mock_generate_gemini_keywords_response_text,
+        mock_parse_keywords_llm_response_text,
+        mock_remove_temporary_directory,
+        mock_stderr,
         mock_stdout,
-        mock_stderr):
-    """movie_keywords uses the TMDB backend when --tmdb-backend is omitted."""
+        mock_stdout_flush):
+    """movie_keywords CLI writes the LLM JSON dictionary to stdout."""
 
-    mock_tmdb_client = mock.Mock()
-    mock_tmdb_client.load_movie_indexable_record.return_value = {
-        "title": "Fight Club",
-        "year": 1999,
-        "human_keywords": [],
-        "derived_tags": None,
-        "themes": None,
-        "topics": None,
-        "wikipedia": None,
-    }
-    mock_tmdb_client_class.return_value = mock_tmdb_client
-
-    exit_code = movie_keywords.entrypoint.movie_keywords.main(["--id", "550"])
-
-    assert exit_code == 0
-    mock_tmdb_client.load_movie_indexable_record.assert_called_once_with(
-        550,
-        theme_score_threshold=movie_keywords.config.plot_themes.DEFAULT_THEME_SCORE_THRESHOLD,
-        tags_source=movie_keywords.config.plot_themes.DEFAULT_TAGS_SOURCE)
-
-
-@mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stderr", new_callable=io.StringIO)
-@mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stdout", new_callable=io.StringIO)
-@mock.patch("movie_keywords.entrypoint.movie_keywords.movie_keywords.plot_tags.load_keybert_model")
-@mock.patch("movie_keywords.entrypoint.movie_keywords.movie_keywords.plot_tags.load_spacy_english_model")
-@mock.patch("movie_keywords.entrypoint.movie_keywords.movie_keywords.tmdb_client.TmdbClient")
-def test_main_passes_tags_source_ngrams_to_tag_extraction(
-        mock_tmdb_client_class,
-        mock_load_spacy_english_model,
-        mock_load_keybert_model,
-        mock_stdout,
-        mock_stderr):
-    """movie_keywords passes tags_source ngrams to load_movie_indexable_record."""
-
-    mock_tmdb_client = mock.Mock()
-    mock_tmdb_client.load_movie_indexable_record.return_value = {
-        "title": "Fight Club",
-        "year": 1999,
-        "human_keywords": [],
-        "derived_tags": [],
-        "themes": [],
-        "topics": [],
-        "wikipedia": None,
-    }
-    mock_tmdb_client_class.return_value = mock_tmdb_client
-
-    exit_code = movie_keywords.entrypoint.movie_keywords.main(
-        ["--tmdb-backend", "--id", "550", "--tags", "ngrams"])
-
-    assert exit_code == 0
-    mock_tmdb_client.load_movie_indexable_record.assert_called_once_with(
-        550,
-        theme_score_threshold=movie_keywords.config.plot_themes.DEFAULT_THEME_SCORE_THRESHOLD,
-        tags_source="ngrams")
-
-
-@mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stderr", new_callable=io.StringIO)
-@mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stdout", new_callable=io.StringIO)
-@mock.patch("movie_keywords.entrypoint.movie_keywords.movie_keywords.plot_tags.load_keybert_model")
-@mock.patch("movie_keywords.entrypoint.movie_keywords.movie_keywords.plot_tags.load_spacy_english_model")
-@mock.patch("movie_keywords.entrypoint.movie_keywords.movie_keywords.tmdb_client.TmdbClient")
-def test_main_skips_wikipedia_when_imdb_id_missing(
-        mock_tmdb_client_class,
-        mock_load_spacy_english_model,
-        mock_load_keybert_model,
-        mock_stdout,
-        mock_stderr):
-    """movie_keywords emits null wikipedia when TMDB has no IMDb ID."""
-
-    mock_tmdb_client = mock.Mock()
-    mock_tmdb_client.load_movie_indexable_record.return_value = {
-        "title": "Fight Club",
-        "year": 1999,
-        "human_keywords": [],
-        "derived_tags": None,
-        "themes": None,
-        "topics": None,
-        "wikipedia": None,
-    }
-    mock_tmdb_client_class.return_value = mock_tmdb_client
-
-    exit_code = movie_keywords.entrypoint.movie_keywords.main(
-        ["--tmdb-backend", "--id", "550"])
-
-    assert exit_code == 0
-    parsed_output = json.loads(mock_stdout.getvalue().strip())
-    assert parsed_output["wikipedia"] is None
-    assert parsed_output["derived_tags"] is None
-    stderr_text = mock_stderr.getvalue()
-    assert "loading TMDB movie 550..." in stderr_text
-
-
-def test_main_errors_when_no_tmdb_id_and_stdin_is_terminal():
-    """movie_keywords errors when --id is omitted and stdin is a terminal."""
-
-    with mock.patch(
-            "movie_keywords.entrypoint.movie_keywords.sys.stdin.isatty",
-            return_value=True):
-        try:
-            movie_keywords.entrypoint.movie_keywords.main([])
-        except SystemExit as exit_error:
-            assert exit_error.code != 0
-        else:
-            raise AssertionError("expected SystemExit")
-
-        try:
-            movie_keywords.entrypoint.movie_keywords.main(
-                ["--theme-score-threshold", "0.35"])
-        except SystemExit as exit_error:
-            assert exit_error.code != 0
-        else:
-            raise AssertionError("expected SystemExit")
-
-
-def test_main_errors_when_stdin_redirected_but_empty():
-    """movie_keywords errors when redirected stdin contains no TMDB movie IDs."""
-
-    with mock.patch(
-            "movie_keywords.entrypoint.movie_keywords.sys.stdin.isatty",
-            return_value=False):
-        with mock.patch(
-                "movie_keywords.entrypoint.movie_keywords.sys.stdin.read",
-                return_value="   \n"):
-            try:
-                movie_keywords.entrypoint.movie_keywords.main([])
-            except SystemExit as exit_error:
-                assert exit_error.code != 0
-            else:
-                raise AssertionError("expected SystemExit")
-
-
-@mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stderr", new_callable=io.StringIO)
-@mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stdout", new_callable=io.StringIO)
-@mock.patch("movie_keywords.entrypoint.movie_keywords.movie_keywords.plot_tags.load_keybert_model")
-@mock.patch("movie_keywords.entrypoint.movie_keywords.movie_keywords.plot_tags.load_spacy_english_model")
-@mock.patch("movie_keywords.entrypoint.movie_keywords.movie_keywords.tmdb_client.TmdbClient")
-def test_main_writes_one_json_line_per_tmdb_id(
-        mock_tmdb_client_class,
-        mock_load_spacy_english_model,
-        mock_load_keybert_model,
-        mock_stdout,
-        mock_stderr):
-    """movie_keywords prints one compact JSON line per --id."""
-
-    mock_tmdb_client = mock.Mock()
-    mock_tmdb_client.load_movie_indexable_record.side_effect = [
-        {
-            "title": "Fight Club",
-            "year": 1999,
-            "human_keywords": [],
-            "derived_tags": None,
-            "themes": None,
-            "topics": None,
-            "wikipedia": None,
-        },
-        {
-            "title": "Inception",
-            "year": 2010,
-            "human_keywords": [],
-            "derived_tags": None,
-            "themes": None,
-            "topics": None,
-            "wikipedia": None,
-        },
+    cue_records = [
+        {"text": "Hello."},
+        {"text": "World."},
     ]
-    mock_tmdb_client_class.return_value = mock_tmdb_client
+    mock_load_srt_cue_records_from_filepath.return_value = cue_records
+    mock_build_document_text_from_cue_records.return_value = "Hello.\nWorld."
+    mock_resolve_llm_provider_name.return_value = \
+        movie_keywords.config.keywords_llm.LLM_PROVIDER_GEMINI
+    mock_client = mock.Mock()
+    mock_create_gemini_client.return_value = mock_client
+    mock_resolve_tags_vocabulary_filepath.return_value = \
+        "/project/asset/tags.txt"
+    mock_write_temporary_dialogue_txt.return_value = (
+        "/tmp/movie_keywords_llm_abc",
+        "/tmp/movie_keywords_llm_abc/dialogue.txt",
+    )
+    mock_uploaded_dialogue_file = mock.Mock(name="dialogue")
+    mock_uploaded_tags_vocabulary_file = mock.Mock(name="tags")
+    mock_upload_gemini_file.side_effect = [
+        mock_uploaded_dialogue_file,
+        mock_uploaded_tags_vocabulary_file,
+    ]
+    mock_generate_gemini_keywords_response_text.return_value = "{}"
+    mock_parse_keywords_llm_response_text.return_value = {
+        "content_negative": [
+            {
+                "category": "Violence & Scariness",
+                "description": "intense fighting.",
+                "rating": "medium-high",
+            },
+        ],
+        "content_positive": [
+            {
+                "category": "Positive Messages",
+                "description": "family loyalty.",
+                "rating": "medium",
+            },
+        ],
+        "tags": ["crime", "drama"],
+        "themes": ["white collar crime"],
+    }
 
-    exit_code = movie_keywords.entrypoint.movie_keywords.main(
-        ["--tmdb-backend", "--id", "550", "--id", "27205"])
+    exit_code = movie_keywords.entrypoint.movie_keywords.main([
+        "/path/to/scrubbed.srt",
+    ])
 
-    assert exit_code == 0
-    assert mock_tmdb_client.load_movie_indexable_record.call_count == 2
-    stdout_lines = mock_stdout.getvalue().splitlines()
-    assert len(stdout_lines) == 2
-    first_record = json.loads(stdout_lines[0])
-    second_record = json.loads(stdout_lines[1])
-    assert first_record["title"] == "Fight Club"
-    assert second_record["title"] == "Inception"
+    assert \
+        exit_code == 0, \
+        "movie_keywords should exit successfully for a valid SRT"
+    mock_load_srt_cue_records_from_filepath.assert_called_once_with(
+        "/path/to/scrubbed.srt")
+    mock_build_document_text_from_cue_records.assert_called_once_with(
+        cue_records)
+    mock_resolve_tags_vocabulary_filepath.assert_called_once_with()
+    assert \
+        mock_upload_gemini_file.call_args_list == [
+            mock.call(
+                mock_client,
+                "/tmp/movie_keywords_llm_abc/dialogue.txt"),
+            mock.call(
+                mock_client,
+                "/project/asset/tags.txt"),
+        ], \
+        "movie_keywords should upload dialogue then tags vocabulary"
+    mock_generate_gemini_keywords_response_text.assert_called_once_with(
+        mock_client,
+        mock_uploaded_dialogue_file,
+        mock_uploaded_tags_vocabulary_file)
+    mock_remove_temporary_directory.assert_called_once_with(
+        "/tmp/movie_keywords_llm_abc")
+    parsed_output = json.loads(mock_stdout.getvalue())
+    assert \
+        parsed_output == {
+            "content_negative": [
+                {
+                    "category": "Violence & Scariness",
+                    "description": "intense fighting.",
+                    "rating": "medium-high",
+                },
+            ],
+            "content_positive": [
+                {
+                    "category": "Positive Messages",
+                    "description": "family loyalty.",
+                    "rating": "medium",
+                },
+            ],
+            "prompt": movie_keywords.config.keywords_llm.KEYWORDS_LLM_PROMPT,
+            "tags": ["crime", "drama"],
+            "themes": ["white collar crime"],
+        }, \
+        "stdout should be the sorted-keys JSON dictionary from the LLM"
+    stderr_text = mock_stderr.getvalue()
+    assert \
+        "loading SubRip cues from /path/to/scrubbed.srt..." in stderr_text, \
+        "stderr should report SRT loading"
+    assert \
+        "uploading dialogue attachment to Gemini..." in stderr_text, \
+        "stderr should report Gemini dialogue upload"
+    assert \
+        "uploading tags vocabulary attachment from /project/asset/tags.txt..." \
+        in stderr_text, \
+        "stderr should report Gemini tags vocabulary upload"
+    assert \
+        "generating keywords with Gemini model {model_name}...".format(
+            model_name=movie_keywords.config.keywords_llm.GEMINI_MODEL_NAME) \
+        in stderr_text, \
+        "stderr should report Gemini generation with the configured model"
+    mock_stdout_flush.assert_called()
 
 
-@mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stderr", new_callable=io.StringIO)
+@mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stdout.flush")
 @mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stdout", new_callable=io.StringIO)
-@mock.patch("movie_keywords.entrypoint.movie_keywords.movie_keywords.plot_tags.load_keybert_model")
-@mock.patch("movie_keywords.entrypoint.movie_keywords.movie_keywords.plot_tags.load_spacy_english_model")
-@mock.patch("movie_keywords.entrypoint.movie_keywords.movie_keywords.tmdb_client.TmdbClient")
-@mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stdin.isatty", return_value=False)
+@mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stderr", new_callable=io.StringIO)
+@mock.patch("movie_keywords.keywords_llm.remove_temporary_directory")
+@mock.patch("movie_keywords.keywords_llm.parse_keywords_llm_response_text")
+@mock.patch("movie_keywords.keywords_llm.generate_gemini_keywords_response_text")
+@mock.patch("movie_keywords.keywords_llm.upload_gemini_file")
+@mock.patch("movie_keywords.keywords_llm.resolve_tags_vocabulary_filepath")
+@mock.patch("movie_keywords.keywords_llm.write_temporary_dialogue_txt")
+@mock.patch("movie_keywords.keywords_llm.create_gemini_client")
+@mock.patch("movie_keywords.keywords_llm.resolve_llm_provider_name")
+@mock.patch("movie_keywords.subtitle_dialogue.build_document_text_from_cue_records")
+@mock.patch("movie_keywords.srt_cue.load_srt_cue_records_from_filepath")
+def test_keywords_llm_main_omits_mpaa_when_imdb_id_missing(
+        mock_load_srt_cue_records_from_filepath,
+        mock_build_document_text_from_cue_records,
+        mock_resolve_llm_provider_name,
+        mock_create_gemini_client,
+        mock_write_temporary_dialogue_txt,
+        mock_resolve_tags_vocabulary_filepath,
+        mock_upload_gemini_file,
+        mock_generate_gemini_keywords_response_text,
+        mock_parse_keywords_llm_response_text,
+        mock_remove_temporary_directory,
+        mock_stderr,
+        mock_stdout,
+        mock_stdout_flush):
+    """keywords_llm drops mpaa_* keys when --imdb-id is not provided."""
+
+    mock_load_srt_cue_records_from_filepath.return_value = [
+        {"text": "Hello."},
+    ]
+    mock_build_document_text_from_cue_records.return_value = "Hello."
+    mock_resolve_llm_provider_name.return_value = \
+        movie_keywords.config.keywords_llm.LLM_PROVIDER_GEMINI
+    mock_create_gemini_client.return_value = mock.Mock()
+    mock_resolve_tags_vocabulary_filepath.return_value = \
+        "/project/asset/tags.txt"
+    mock_write_temporary_dialogue_txt.return_value = (
+        "/tmp/movie_keywords_llm_abc",
+        "/tmp/movie_keywords_llm_abc/dialogue.txt",
+    )
+    mock_upload_gemini_file.side_effect = [
+        mock.Mock(name="dialogue"),
+        mock.Mock(name="tags"),
+    ]
+    mock_generate_gemini_keywords_response_text.return_value = "{}"
+    mock_parse_keywords_llm_response_text.return_value = {
+        "content_negative": [
+            {
+                "category": "Violence & Scariness",
+                "description": "intense fighting.",
+                "rating": "medium-high",
+            },
+        ],
+        "content_positive": [
+            {
+                "category": "Positive Messages",
+                "description": "family loyalty.",
+                "rating": "medium",
+            },
+        ],
+        "mpaa_explanation": "Rated R for violence (invented).",
+        "mpaa_rating": "R",
+        "tags": ["crime"],
+        "themes": ["vigilante justice"],
+    }
+
+    exit_code = movie_keywords.entrypoint.movie_keywords.main([
+        "/path/to/scrubbed.srt",
+    ])
+
+    assert \
+        exit_code == 0, \
+        "movie_keywords without --imdb-id should exit successfully"
+    parsed_output = json.loads(mock_stdout.getvalue())
+    assert \
+        "mpaa_rating" not in parsed_output, \
+        "mpaa_rating must be omitted without --imdb-id"
+    assert \
+        "mpaa_explanation" not in parsed_output, \
+        "mpaa_explanation must be omitted without --imdb-id"
+    assert \
+        parsed_output == {
+            "content_negative": [
+                {
+                    "category": "Violence & Scariness",
+                    "description": "intense fighting.",
+                    "rating": "medium-high",
+                },
+            ],
+            "content_positive": [
+                {
+                    "category": "Positive Messages",
+                    "description": "family loyalty.",
+                    "rating": "medium",
+                },
+            ],
+            "prompt": movie_keywords.config.keywords_llm.KEYWORDS_LLM_PROMPT,
+            "tags": ["crime"],
+            "themes": ["vigilante justice"],
+        }, \
+        "stdout should keep only non-MPAA keyword fields"
+    mock_remove_temporary_directory.assert_called_once()
+    mock_stdout_flush.assert_called()
+    assert \
+        "loading official MPAA fields" not in mock_stderr.getvalue(), \
+        "stderr should not report an IMDb MPAA lookup without --imdb-id"
+
+
+@mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stdout.flush")
+@mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stdout", new_callable=io.StringIO)
+@mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stderr", new_callable=io.StringIO)
 @mock.patch(
-    "movie_keywords.entrypoint.movie_keywords.sys.stdin.read",
-    return_value="550 27205\n")
-def test_main_reads_whitespace_delimited_tmdb_ids_from_stdin(
-        mock_stdin_read,
-        mock_stdin_isatty,
-        mock_tmdb_client_class,
-        mock_load_spacy_english_model,
-        mock_load_keybert_model,
+    "movie_keywords.imdb_mpaa.load_official_mpaa_record_from_imdb_id")
+@mock.patch("movie_keywords.keywords_llm.remove_temporary_directory")
+@mock.patch("movie_keywords.keywords_llm.parse_keywords_llm_response_text")
+@mock.patch("movie_keywords.keywords_llm.generate_gemini_keywords_response_text")
+@mock.patch("movie_keywords.keywords_llm.upload_gemini_file")
+@mock.patch("movie_keywords.keywords_llm.resolve_tags_vocabulary_filepath")
+@mock.patch("movie_keywords.keywords_llm.write_temporary_dialogue_txt")
+@mock.patch("movie_keywords.keywords_llm.create_gemini_client")
+@mock.patch("movie_keywords.keywords_llm.resolve_llm_provider_name")
+@mock.patch("movie_keywords.subtitle_dialogue.build_document_text_from_cue_records")
+@mock.patch("movie_keywords.srt_cue.load_srt_cue_records_from_filepath")
+def test_keywords_llm_main_merges_official_mpaa_when_imdb_id_set(
+        mock_load_srt_cue_records_from_filepath,
+        mock_build_document_text_from_cue_records,
+        mock_resolve_llm_provider_name,
+        mock_create_gemini_client,
+        mock_write_temporary_dialogue_txt,
+        mock_resolve_tags_vocabulary_filepath,
+        mock_upload_gemini_file,
+        mock_generate_gemini_keywords_response_text,
+        mock_parse_keywords_llm_response_text,
+        mock_remove_temporary_directory,
+        mock_load_official_mpaa_record_from_imdb_id,
+        mock_stderr,
         mock_stdout,
-        mock_stderr):
-    """movie_keywords reads movie IDs from redirected stdin when --id is omitted."""
+        mock_stdout_flush):
+    """keywords_llm merges IMDb MPAA fields when --imdb-id is provided."""
 
-    mock_tmdb_client = mock.Mock()
-    mock_tmdb_client.load_movie_indexable_record.side_effect = [
-        {
-            "title": "Fight Club",
-            "year": 1999,
-            "human_keywords": [],
-            "derived_tags": None,
-            "themes": None,
-            "topics": None,
-            "wikipedia": None,
-        },
-        {
-            "title": "Inception",
-            "year": 2010,
-            "human_keywords": [],
-            "derived_tags": None,
-            "themes": None,
-            "topics": None,
-            "wikipedia": None,
-        },
+    mock_load_srt_cue_records_from_filepath.return_value = [
+        {"text": "Hello."},
     ]
-    mock_tmdb_client_class.return_value = mock_tmdb_client
-
-    exit_code = movie_keywords.entrypoint.movie_keywords.main([])
-
-    assert exit_code == 0
-    mock_stdin_isatty.assert_called_once_with()
-    mock_stdin_read.assert_called_once_with()
-    assert mock_tmdb_client.load_movie_indexable_record.call_count == 2
-    mock_tmdb_client.load_movie_indexable_record.assert_any_call(
-        550,
-        theme_score_threshold=movie_keywords.config.plot_themes.DEFAULT_THEME_SCORE_THRESHOLD,
-        tags_source=movie_keywords.config.plot_themes.DEFAULT_TAGS_SOURCE)
-    mock_tmdb_client.load_movie_indexable_record.assert_any_call(
-        27205,
-        theme_score_threshold=movie_keywords.config.plot_themes.DEFAULT_THEME_SCORE_THRESHOLD,
-        tags_source=movie_keywords.config.plot_themes.DEFAULT_TAGS_SOURCE)
-    assert len(mock_stdout.getvalue().splitlines()) == 2
-
-
-@mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stderr", new_callable=io.StringIO)
-@mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stdout", new_callable=io.StringIO)
-@mock.patch("movie_keywords.entrypoint.movie_keywords.movie_keywords.plot_tags.load_keybert_model")
-@mock.patch("movie_keywords.entrypoint.movie_keywords.movie_keywords.plot_tags.load_spacy_english_model")
-@mock.patch("movie_keywords.entrypoint.movie_keywords.movie_keywords.tmdb_client.TmdbClient")
-def test_main_warms_up_nlp_models_once(
-        mock_tmdb_client_class,
-        mock_load_spacy_english_model,
-        mock_load_keybert_model,
-        mock_stdout,
-        mock_stderr):
-    """movie_keywords loads spaCy and KeyBERT once before processing multiple IDs."""
-
-    mock_tmdb_client = mock.Mock()
-    mock_tmdb_client.load_movie_indexable_record.return_value = {
-        "title": "Fight Club",
-        "year": 1999,
-        "human_keywords": [],
-        "derived_tags": None,
-        "themes": None,
-        "topics": None,
-        "wikipedia": None,
+    mock_build_document_text_from_cue_records.return_value = "Hello."
+    mock_resolve_llm_provider_name.return_value = \
+        movie_keywords.config.keywords_llm.LLM_PROVIDER_GEMINI
+    mock_create_gemini_client.return_value = mock.Mock()
+    mock_resolve_tags_vocabulary_filepath.return_value = \
+        "/project/asset/tags.txt"
+    mock_write_temporary_dialogue_txt.return_value = (
+        "/tmp/movie_keywords_llm_abc",
+        "/tmp/movie_keywords_llm_abc/dialogue.txt",
+    )
+    mock_upload_gemini_file.side_effect = [
+        mock.Mock(name="dialogue"),
+        mock.Mock(name="tags"),
+    ]
+    mock_generate_gemini_keywords_response_text.return_value = "{}"
+    mock_parse_keywords_llm_response_text.return_value = {
+        "content_negative": [
+            {
+                "category": "Violence & Scariness",
+                "description": "intense fighting.",
+                "rating": "medium-high",
+            },
+        ],
+        "content_positive": [
+            {
+                "category": "Positive Messages",
+                "description": "family loyalty.",
+                "rating": "medium",
+            },
+        ],
+        "tags": ["crime"],
+        "themes": ["vigilante justice"],
     }
-    mock_tmdb_client_class.return_value = mock_tmdb_client
+    mock_load_official_mpaa_record_from_imdb_id.return_value = {
+        "mpaa_explanation": (
+            "Rated R for strong violence and language throughout"),
+        "mpaa_rating": "R",
+    }
 
-    movie_keywords.entrypoint.movie_keywords.main(
-        ["--tmdb-backend", "--id", "550", "--id", "27205"])
+    exit_code = movie_keywords.entrypoint.movie_keywords.main([
+        "/path/to/scrubbed.srt",
+        "--imdb-id",
+        "tt2140479",
+    ])
 
-    assert mock_load_spacy_english_model.call_count == 1
-    assert mock_load_keybert_model.call_count == 1
-    assert mock_tmdb_client.load_movie_indexable_record.call_count == 2
+    assert \
+        exit_code == 0, \
+        "movie_keywords with --imdb-id should exit successfully"
+    mock_load_official_mpaa_record_from_imdb_id.assert_called_once_with(
+        "tt2140479")
+    parsed_output = json.loads(mock_stdout.getvalue())
+    assert \
+        parsed_output == {
+            "content_negative": [
+                {
+                    "category": "Violence & Scariness",
+                    "description": "intense fighting.",
+                    "rating": "medium-high",
+                },
+            ],
+            "content_positive": [
+                {
+                    "category": "Positive Messages",
+                    "description": "family loyalty.",
+                    "rating": "medium",
+                },
+            ],
+            "mpaa_explanation": (
+                "Rated R for strong violence and language throughout"),
+            "mpaa_rating": "R",
+            "prompt": movie_keywords.config.keywords_llm.KEYWORDS_LLM_PROMPT,
+            "tags": ["crime"],
+            "themes": ["vigilante justice"],
+        }, \
+        "stdout should include official IMDb MPAA fields"
+    assert \
+        "loading official MPAA fields from IMDb id tt2140479..." \
+        in mock_stderr.getvalue(), \
+        "stderr should report the IMDb MPAA lookup"
+    mock_stdout_flush.assert_called()
