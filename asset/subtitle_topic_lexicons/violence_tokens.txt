@@ -1,0 +1,15 @@
+blood
+bomb
+bullet
+death
+fight
+gun
+kill
+knife
+murder
+shoot
+shot
+stab
+torture
+violence
+weapon

@@ -25,6 +25,7 @@ export GEMINI_API_SECRET=your_key_here
 ./script/run.sh /path/to/scrubbed.srt
 ./script/run.sh /path/to/scrubbed.srt --imdb-id tt2140479
 ./script/run.sh profanity /path/to/scrubbed.srt
+./script/run.sh assess /path/to/scrubbed.srt /path/to/keywords.json /path/to/profanity.json
 ```
 
 ## Usage
@@ -32,9 +33,12 @@ export GEMINI_API_SECRET=your_key_here
 ```bash
 media_keywords keywords SRT_FILEPATH [--imdb-id IMDB_ID] [--model MODEL_NAME]
 media_keywords profanity SRT_FILEPATH [--table]
+media_keywords assess SRT_FILEPATH KEYWORDS_JSON PROFANITY_JSON
 ```
 
 **Profanity** scans a scrubbed SubRip file with better-profanity (no Gemini key). Default stdout is one pretty-printed JSON report with **`assessment`** (rule-based severity, including `profanity` on the Common Sense Media ordinal scale), **`overview`** (aggregate tallies and density metrics), and **`instances`** (profane cues); **`--table`** prints profane cues as a human-readable table.
+
+**Assess** reads the same SRT plus saved **`keywords`** and **`profanity`** JSON (no Gemini). Stdout is one JSON object with **`assessment`** (`factors` for profanity/violence/sexuality/substances and **`derived.audience`** `children` / `families` / `adults`) and **`metadata`** (topic tallies, readability, child-audience cues, tag hits, temporal metrics). Run keywords and profanity first and redirect stdout to JSON files.
 
 By default Gemini uses **`gemini-3.8-flash`**. Pass **`--model MODEL_NAME`** to call a different model for the resolved LLM provider.
 

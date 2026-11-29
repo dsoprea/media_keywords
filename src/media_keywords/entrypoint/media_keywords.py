@@ -1,6 +1,7 @@
 import argparse
 
 import media_keywords.config.entrypoint.media_keywords
+import media_keywords.entrypoint.assess
 import media_keywords.entrypoint.keywords
 import media_keywords.entrypoint.profanity
 
@@ -21,6 +22,8 @@ def build_argument_parser():
         subparsers)
     media_keywords.entrypoint.profanity.register_profanity_subcommand(
         subparsers)
+    media_keywords.entrypoint.assess.register_assess_subcommand(
+        subparsers)
 
     return parser
 
@@ -39,6 +42,9 @@ def main(argv=None):
 
     if arguments.subcommand == "profanity":
         return media_keywords.entrypoint.profanity.run_profanity(arguments)
+
+    if arguments.subcommand == "assess":
+        return media_keywords.entrypoint.assess.run_assess(arguments)
 
     raise ValueError(
         "unsupported subcommand {subcommand!r}".format(
