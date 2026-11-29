@@ -9,6 +9,7 @@ IMAGE_TAG="movie_keywords:latest"
 
 usage_help() {
   echo "Usage: $(basename "$0") SRT_FILEPATH [flags...]"
+  echo "  Runs: movie_keywords keywords SRT_FILEPATH [flags...]"
   echo "  -h, --help    Show this help"
   echo ""
   echo "Requires GEMINI_API_SECRET in the environment and a built ${IMAGE_TAG} image."
@@ -53,6 +54,7 @@ fi
 if ! docker run --rm \
   "${DOCKER_ARGUMENTS[@]}" \
   "${IMAGE_TAG}" \
+  keywords \
   "$SRT_FILEPATH" \
   "$@"; then
   die "docker run failed image_tag=${IMAGE_TAG}"

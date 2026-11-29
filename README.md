@@ -29,7 +29,7 @@ export GEMINI_API_SECRET=your_key_here
 ## Usage
 
 ```bash
-movie_keywords SRT_FILEPATH [--imdb-id IMDB_ID] [--model MODEL_NAME]
+movie_keywords keywords SRT_FILEPATH [--imdb-id IMDB_ID] [--model MODEL_NAME]
 ```
 
 By default Gemini uses **`gemini-3.8-flash`**. Pass **`--model MODEL_NAME`** to call a different model for the resolved LLM provider.

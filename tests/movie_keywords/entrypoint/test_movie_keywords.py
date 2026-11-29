@@ -6,9 +6,9 @@ import movie_keywords.config.keywords_llm
 import movie_keywords.entrypoint.movie_keywords
 
 
-@mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stdout.flush")
-@mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stdout", new_callable=io.StringIO)
-@mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stderr", new_callable=io.StringIO)
+@mock.patch("movie_keywords.entrypoint.keywords.sys.stdout.flush")
+@mock.patch("movie_keywords.entrypoint.keywords.sys.stdout", new_callable=io.StringIO)
+@mock.patch("movie_keywords.entrypoint.keywords.sys.stderr", new_callable=io.StringIO)
 @mock.patch("movie_keywords.keywords_llm.remove_temporary_directory")
 @mock.patch("movie_keywords.keywords_llm.parse_keywords_llm_response_text")
 @mock.patch("movie_keywords.keywords_llm.generate_gemini_keywords_response_text")
@@ -78,6 +78,7 @@ def test_keywords_llm_main_writes_json_dictionary_to_stdout(
     }
 
     exit_code = movie_keywords.entrypoint.movie_keywords.main([
+        "keywords",
         "/path/to/scrubbed.srt",
     ])
 
@@ -149,9 +150,9 @@ def test_keywords_llm_main_writes_json_dictionary_to_stdout(
     mock_stdout_flush.assert_called()
 
 
-@mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stdout.flush")
-@mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stdout", new_callable=io.StringIO)
-@mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stderr", new_callable=io.StringIO)
+@mock.patch("movie_keywords.entrypoint.keywords.sys.stdout.flush")
+@mock.patch("movie_keywords.entrypoint.keywords.sys.stdout", new_callable=io.StringIO)
+@mock.patch("movie_keywords.entrypoint.keywords.sys.stderr", new_callable=io.StringIO)
 @mock.patch("movie_keywords.keywords_llm.remove_temporary_directory")
 @mock.patch("movie_keywords.keywords_llm.parse_keywords_llm_response_text")
 @mock.patch("movie_keywords.keywords_llm.generate_gemini_keywords_response_text")
@@ -199,6 +200,7 @@ def test_keywords_llm_main_passes_model_override_to_gemini(
     }
 
     exit_code = movie_keywords.entrypoint.movie_keywords.main([
+        "keywords",
         "/path/to/scrubbed.srt",
         "--model",
         "gemini-2.5-pro",
@@ -217,9 +219,9 @@ def test_keywords_llm_main_passes_model_override_to_gemini(
         "stderr should report the overridden model name"
 
 
-@mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stdout.flush")
-@mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stdout", new_callable=io.StringIO)
-@mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stderr", new_callable=io.StringIO)
+@mock.patch("movie_keywords.entrypoint.keywords.sys.stdout.flush")
+@mock.patch("movie_keywords.entrypoint.keywords.sys.stdout", new_callable=io.StringIO)
+@mock.patch("movie_keywords.entrypoint.keywords.sys.stderr", new_callable=io.StringIO)
 @mock.patch("movie_keywords.keywords_llm.remove_temporary_directory")
 @mock.patch("movie_keywords.keywords_llm.parse_keywords_llm_response_text")
 @mock.patch("movie_keywords.keywords_llm.generate_gemini_keywords_response_text")
@@ -286,6 +288,7 @@ def test_keywords_llm_main_omits_mpaa_when_imdb_id_missing(
     }
 
     exit_code = movie_keywords.entrypoint.movie_keywords.main([
+        "keywords",
         "/path/to/scrubbed.srt",
     ])
 
@@ -327,9 +330,9 @@ def test_keywords_llm_main_omits_mpaa_when_imdb_id_missing(
         "stderr should not report an IMDb MPAA lookup without --imdb-id"
 
 
-@mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stdout.flush")
-@mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stdout", new_callable=io.StringIO)
-@mock.patch("movie_keywords.entrypoint.movie_keywords.sys.stderr", new_callable=io.StringIO)
+@mock.patch("movie_keywords.entrypoint.keywords.sys.stdout.flush")
+@mock.patch("movie_keywords.entrypoint.keywords.sys.stdout", new_callable=io.StringIO)
+@mock.patch("movie_keywords.entrypoint.keywords.sys.stderr", new_callable=io.StringIO)
 @mock.patch(
     "movie_keywords.imdb_mpaa.load_official_mpaa_record_from_imdb_id")
 @mock.patch("movie_keywords.keywords_llm.remove_temporary_directory")
@@ -402,6 +405,7 @@ def test_keywords_llm_main_merges_official_mpaa_when_imdb_id_set(
     }
 
     exit_code = movie_keywords.entrypoint.movie_keywords.main([
+        "keywords",
         "/path/to/scrubbed.srt",
         "--imdb-id",
         "tt2140479",
