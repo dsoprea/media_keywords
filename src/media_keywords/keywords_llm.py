@@ -4,7 +4,7 @@ import re
 import shutil
 import tempfile
 
-import movie_keywords.config.keywords_llm
+import media_keywords.config.keywords_llm
 
 _MARKDOWN_JSON_FENCE_PATTERN = re.compile(
     r"^```(?:json)?\s*(.*?)\s*```$",
@@ -18,7 +18,7 @@ def _load_google_genai_module():
         import google.genai
     except ImportError as error:
         raise ImportError(
-            "google-genai is required for movie_keywords; "
+            "google-genai is required for media_keywords; "
             "install with pip install -e .") from error
 
     return google.genai
@@ -30,16 +30,16 @@ def resolve_llm_provider_name():
     # Prefer Gemini when GEMINI_API_SECRET is present and non-empty.
     try:
         gemini_api_secret = os.environ[
-            movie_keywords.config.keywords_llm.GEMINI_API_SECRET_ENV_NAME]
+            media_keywords.config.keywords_llm.GEMINI_API_SECRET_ENV_NAME]
     except KeyError:
         gemini_api_secret = None
 
     if gemini_api_secret is not None and gemini_api_secret != "":
-        return movie_keywords.config.keywords_llm.LLM_PROVIDER_GEMINI
+        return media_keywords.config.keywords_llm.LLM_PROVIDER_GEMINI
 
     raise ValueError(
         "no LLM provider configured; set {env_name}".format(
-            env_name=movie_keywords.config.keywords_llm.GEMINI_API_SECRET_ENV_NAME))
+            env_name=media_keywords.config.keywords_llm.GEMINI_API_SECRET_ENV_NAME))
 
 
 def resolve_llm_model_name(provider_name, model_name_override=None):
@@ -50,7 +50,7 @@ def resolve_llm_model_name(provider_name, model_name_override=None):
 
     try:
         default_model_name = \
-            movie_keywords.config.keywords_llm.DEFAULT_MODEL_NAME_BY_LLM_PROVIDER[
+            media_keywords.config.keywords_llm.DEFAULT_MODEL_NAME_BY_LLM_PROVIDER[
                 provider_name]
     except KeyError:
         raise ValueError(
@@ -65,7 +65,7 @@ def create_gemini_client():
 
     google_genai_module = _load_google_genai_module()
     gemini_api_secret = os.environ[
-        movie_keywords.config.keywords_llm.GEMINI_API_SECRET_ENV_NAME]
+        media_keywords.config.keywords_llm.GEMINI_API_SECRET_ENV_NAME]
     client = google_genai_module.Client(api_key=gemini_api_secret)
 
     return client
@@ -77,7 +77,7 @@ def resolve_tags_vocabulary_filepath():
     # Walk ancestors of this module looking for asset/tags.txt.
     search_directory_path = os.path.dirname(os.path.abspath(__file__))
     relative_filepath = \
-        movie_keywords.config.keywords_llm.TAGS_VOCABULARY_RELATIVE_FILEPATH
+        media_keywords.config.keywords_llm.TAGS_VOCABULARY_RELATIVE_FILEPATH
     module_directory_path = search_directory_path
 
     while True:
@@ -103,7 +103,7 @@ def resolve_tags_vocabulary_filepath():
 def write_temporary_dialogue_txt(document_text):
     """Write dialogue text to a temp .txt file; return directory and filepath."""
 
-    temporary_directory_path = tempfile.mkdtemp(prefix="movie_keywords_llm_")
+    temporary_directory_path = tempfile.mkdtemp(prefix="media_keywords_llm_")
     document_txt_filepath = os.path.join(
         temporary_directory_path,
         "dialogue.txt")
@@ -138,7 +138,7 @@ def generate_gemini_keywords_response_text(
     generate_content_response = client.models.generate_content(
         model=model_name,
         contents=[
-            movie_keywords.config.keywords_llm.KEYWORDS_LLM_PROMPT,
+            media_keywords.config.keywords_llm.KEYWORDS_LLM_PROMPT,
             uploaded_dialogue_file,
             uploaded_tags_vocabulary_file,
         ])
@@ -152,13 +152,13 @@ def _build_validated_content_item_records(response_key, content_value):
 
     if not isinstance(content_value, list):
         raise ValueError(
-            "movie_keywords LLM response key {response_key!r} must be a list".format(
+            "media_keywords LLM response key {response_key!r} must be a list".format(
                 response_key=response_key))
 
     ordinal_words = \
-        movie_keywords.config.keywords_llm.CONTENT_SEVERITY_ORDINAL_WORDS
+        media_keywords.config.keywords_llm.CONTENT_SEVERITY_ORDINAL_WORDS
     minimum_rating = \
-        movie_keywords.config.keywords_llm.CONTENT_SEVERITY_MINIMUM
+        media_keywords.config.keywords_llm.CONTENT_SEVERITY_MINIMUM
     minimum_rating_index = ordinal_words.index(minimum_rating)
     validated_content_item_records = []
 
@@ -166,47 +166,47 @@ def _build_validated_content_item_records(response_key, content_value):
     for content_item_index, content_item in enumerate(content_value):
         if not isinstance(content_item, dict):
             raise ValueError(
-                "movie_keywords LLM response key {response_key!r} item {item_index} "
+                "media_keywords LLM response key {response_key!r} item {item_index} "
                 "must be an object".format(
                     response_key=response_key,
                     item_index=content_item_index))
 
         for content_item_key in \
-                movie_keywords.config.keywords_llm.CONTENT_ITEM_REQUIRED_KEYS:
+                media_keywords.config.keywords_llm.CONTENT_ITEM_REQUIRED_KEYS:
             try:
                 content_item[content_item_key]
             except KeyError:
                 raise ValueError(
-                    "movie_keywords LLM response key {response_key!r} item "
+                    "media_keywords LLM response key {response_key!r} item "
                     "{item_index} missing required key {content_item_key!r}".format(
                         response_key=response_key,
                         item_index=content_item_index,
                         content_item_key=content_item_key))
 
         category_value = content_item[
-            movie_keywords.config.keywords_llm.CONTENT_ITEM_KEY_CATEGORY]
+            media_keywords.config.keywords_llm.CONTENT_ITEM_KEY_CATEGORY]
         rating_value = content_item[
-            movie_keywords.config.keywords_llm.CONTENT_ITEM_KEY_RATING]
+            media_keywords.config.keywords_llm.CONTENT_ITEM_KEY_RATING]
         description_value = content_item[
-            movie_keywords.config.keywords_llm.CONTENT_ITEM_KEY_DESCRIPTION]
+            media_keywords.config.keywords_llm.CONTENT_ITEM_KEY_DESCRIPTION]
 
         if not isinstance(category_value, str):
             raise ValueError(
-                "movie_keywords LLM response key {response_key!r} item {item_index} "
+                "media_keywords LLM response key {response_key!r} item {item_index} "
                 "key 'category' must be a string".format(
                     response_key=response_key,
                     item_index=content_item_index))
 
         if not isinstance(rating_value, str):
             raise ValueError(
-                "movie_keywords LLM response key {response_key!r} item {item_index} "
+                "media_keywords LLM response key {response_key!r} item {item_index} "
                 "key 'rating' must be a string".format(
                     response_key=response_key,
                     item_index=content_item_index))
 
         if not isinstance(description_value, str):
             raise ValueError(
-                "movie_keywords LLM response key {response_key!r} item {item_index} "
+                "media_keywords LLM response key {response_key!r} item {item_index} "
                 "key 'description' must be a string".format(
                     response_key=response_key,
                     item_index=content_item_index))
@@ -215,7 +215,7 @@ def _build_validated_content_item_records(response_key, content_value):
             rating_index = ordinal_words.index(rating_value)
         except ValueError:
             raise ValueError(
-                "movie_keywords LLM response key {response_key!r} item {item_index} "
+                "media_keywords LLM response key {response_key!r} item {item_index} "
                 "rating {rating_value!r} must be one of {ordinal_words}".format(
                     response_key=response_key,
                     item_index=content_item_index,
@@ -224,7 +224,7 @@ def _build_validated_content_item_records(response_key, content_value):
 
         if rating_index < minimum_rating_index:
             raise ValueError(
-                "movie_keywords LLM response key {response_key!r} item {item_index} "
+                "media_keywords LLM response key {response_key!r} item {item_index} "
                 "rating {rating_value!r} is below minimum "
                 "{minimum_rating!r}".format(
                     response_key=response_key,
@@ -233,11 +233,11 @@ def _build_validated_content_item_records(response_key, content_value):
                     minimum_rating=minimum_rating))
 
         validated_content_item_records.append({
-            movie_keywords.config.keywords_llm.CONTENT_ITEM_KEY_CATEGORY: (
+            media_keywords.config.keywords_llm.CONTENT_ITEM_KEY_CATEGORY: (
                 category_value),
-            movie_keywords.config.keywords_llm.CONTENT_ITEM_KEY_RATING: (
+            media_keywords.config.keywords_llm.CONTENT_ITEM_KEY_RATING: (
                 rating_value),
-            movie_keywords.config.keywords_llm.CONTENT_ITEM_KEY_DESCRIPTION: (
+            media_keywords.config.keywords_llm.CONTENT_ITEM_KEY_DESCRIPTION: (
                 description_value),
         })
 
@@ -257,45 +257,45 @@ def parse_keywords_llm_response_text(response_text):
 
     if not isinstance(response_record, dict):
         raise ValueError(
-            "movie_keywords LLM response must be a JSON object")
+            "media_keywords LLM response must be a JSON object")
 
     # Require every contract key with the expected container type.
-    for response_key in movie_keywords.config.keywords_llm.REQUIRED_RESPONSE_KEYS:
+    for response_key in media_keywords.config.keywords_llm.REQUIRED_RESPONSE_KEYS:
         try:
             response_record[response_key]
         except KeyError:
             raise ValueError(
-                "movie_keywords LLM response missing required key {response_key!r}".format(
+                "media_keywords LLM response missing required key {response_key!r}".format(
                     response_key=response_key))
 
     tags_value = response_record[
-        movie_keywords.config.keywords_llm.RESPONSE_KEY_TAGS]
+        media_keywords.config.keywords_llm.RESPONSE_KEY_TAGS]
     themes_value = response_record[
-        movie_keywords.config.keywords_llm.RESPONSE_KEY_THEMES]
+        media_keywords.config.keywords_llm.RESPONSE_KEY_THEMES]
     content_negative_value = response_record[
-        movie_keywords.config.keywords_llm.RESPONSE_KEY_CONTENT_NEGATIVE]
+        media_keywords.config.keywords_llm.RESPONSE_KEY_CONTENT_NEGATIVE]
     content_positive_value = response_record[
-        movie_keywords.config.keywords_llm.RESPONSE_KEY_CONTENT_POSITIVE]
+        media_keywords.config.keywords_llm.RESPONSE_KEY_CONTENT_POSITIVE]
 
     if not isinstance(tags_value, list):
-        raise ValueError("movie_keywords LLM response key 'tags' must be a list")
+        raise ValueError("media_keywords LLM response key 'tags' must be a list")
 
     if not isinstance(themes_value, list):
-        raise ValueError("movie_keywords LLM response key 'themes' must be a list")
+        raise ValueError("media_keywords LLM response key 'themes' must be a list")
 
     content_negative_records = _build_validated_content_item_records(
-        movie_keywords.config.keywords_llm.RESPONSE_KEY_CONTENT_NEGATIVE,
+        media_keywords.config.keywords_llm.RESPONSE_KEY_CONTENT_NEGATIVE,
         content_negative_value)
     content_positive_records = _build_validated_content_item_records(
-        movie_keywords.config.keywords_llm.RESPONSE_KEY_CONTENT_POSITIVE,
+        media_keywords.config.keywords_llm.RESPONSE_KEY_CONTENT_POSITIVE,
         content_positive_value)
 
     return {
-        movie_keywords.config.keywords_llm.RESPONSE_KEY_TAGS: tags_value,
-        movie_keywords.config.keywords_llm.RESPONSE_KEY_THEMES: themes_value,
-        movie_keywords.config.keywords_llm.RESPONSE_KEY_CONTENT_NEGATIVE: (
+        media_keywords.config.keywords_llm.RESPONSE_KEY_TAGS: tags_value,
+        media_keywords.config.keywords_llm.RESPONSE_KEY_THEMES: themes_value,
+        media_keywords.config.keywords_llm.RESPONSE_KEY_CONTENT_NEGATIVE: (
             content_negative_records),
-        movie_keywords.config.keywords_llm.RESPONSE_KEY_CONTENT_POSITIVE: (
+        media_keywords.config.keywords_llm.RESPONSE_KEY_CONTENT_POSITIVE: (
             content_positive_records),
     }
 
@@ -310,7 +310,7 @@ def extract_keywords_llm_from_document_text(
         provider_name,
         model_name_override)
 
-    if provider_name != movie_keywords.config.keywords_llm.LLM_PROVIDER_GEMINI:
+    if provider_name != media_keywords.config.keywords_llm.LLM_PROVIDER_GEMINI:
         raise ValueError(
             "unsupported LLM provider {provider_name!r}".format(
                 provider_name=provider_name))

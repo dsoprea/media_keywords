@@ -2,23 +2,23 @@ import io
 import json
 from unittest import mock
 
-import movie_keywords.config.keywords_llm
-import movie_keywords.entrypoint.movie_keywords
+import media_keywords.config.keywords_llm
+import media_keywords.entrypoint.media_keywords
 
 
-@mock.patch("movie_keywords.entrypoint.keywords.sys.stdout.flush")
-@mock.patch("movie_keywords.entrypoint.keywords.sys.stdout", new_callable=io.StringIO)
-@mock.patch("movie_keywords.entrypoint.keywords.sys.stderr", new_callable=io.StringIO)
-@mock.patch("movie_keywords.keywords_llm.remove_temporary_directory")
-@mock.patch("movie_keywords.keywords_llm.parse_keywords_llm_response_text")
-@mock.patch("movie_keywords.keywords_llm.generate_gemini_keywords_response_text")
-@mock.patch("movie_keywords.keywords_llm.upload_gemini_file")
-@mock.patch("movie_keywords.keywords_llm.resolve_tags_vocabulary_filepath")
-@mock.patch("movie_keywords.keywords_llm.write_temporary_dialogue_txt")
-@mock.patch("movie_keywords.keywords_llm.create_gemini_client")
-@mock.patch("movie_keywords.keywords_llm.resolve_llm_provider_name")
-@mock.patch("movie_keywords.subtitle_dialogue.build_document_text_from_cue_records")
-@mock.patch("movie_keywords.srt_cue.load_srt_cue_records_from_filepath")
+@mock.patch("media_keywords.entrypoint.keywords.sys.stdout.flush")
+@mock.patch("media_keywords.entrypoint.keywords.sys.stdout", new_callable=io.StringIO)
+@mock.patch("media_keywords.entrypoint.keywords.sys.stderr", new_callable=io.StringIO)
+@mock.patch("media_keywords.keywords_llm.remove_temporary_directory")
+@mock.patch("media_keywords.keywords_llm.parse_keywords_llm_response_text")
+@mock.patch("media_keywords.keywords_llm.generate_gemini_keywords_response_text")
+@mock.patch("media_keywords.keywords_llm.upload_gemini_file")
+@mock.patch("media_keywords.keywords_llm.resolve_tags_vocabulary_filepath")
+@mock.patch("media_keywords.keywords_llm.write_temporary_dialogue_txt")
+@mock.patch("media_keywords.keywords_llm.create_gemini_client")
+@mock.patch("media_keywords.keywords_llm.resolve_llm_provider_name")
+@mock.patch("media_keywords.subtitle_dialogue.build_document_text_from_cue_records")
+@mock.patch("media_keywords.srt_cue.load_srt_cue_records_from_filepath")
 def test_keywords_llm_main_writes_json_dictionary_to_stdout(
         mock_load_srt_cue_records_from_filepath,
         mock_build_document_text_from_cue_records,
@@ -33,7 +33,7 @@ def test_keywords_llm_main_writes_json_dictionary_to_stdout(
         mock_stderr,
         mock_stdout,
         mock_stdout_flush):
-    """movie_keywords CLI writes the LLM JSON dictionary to stdout."""
+    """media_keywords CLI writes the LLM JSON dictionary to stdout."""
 
     cue_records = [
         {"text": "Hello."},
@@ -42,14 +42,14 @@ def test_keywords_llm_main_writes_json_dictionary_to_stdout(
     mock_load_srt_cue_records_from_filepath.return_value = cue_records
     mock_build_document_text_from_cue_records.return_value = "Hello.\nWorld."
     mock_resolve_llm_provider_name.return_value = \
-        movie_keywords.config.keywords_llm.LLM_PROVIDER_GEMINI
+        media_keywords.config.keywords_llm.LLM_PROVIDER_GEMINI
     mock_client = mock.Mock()
     mock_create_gemini_client.return_value = mock_client
     mock_resolve_tags_vocabulary_filepath.return_value = \
         "/project/asset/tags.txt"
     mock_write_temporary_dialogue_txt.return_value = (
-        "/tmp/movie_keywords_llm_abc",
-        "/tmp/movie_keywords_llm_abc/dialogue.txt",
+        "/tmp/media_keywords_llm_abc",
+        "/tmp/media_keywords_llm_abc/dialogue.txt",
     )
     mock_uploaded_dialogue_file = mock.Mock(name="dialogue")
     mock_uploaded_tags_vocabulary_file = mock.Mock(name="tags")
@@ -77,14 +77,14 @@ def test_keywords_llm_main_writes_json_dictionary_to_stdout(
         "themes": ["white collar crime"],
     }
 
-    exit_code = movie_keywords.entrypoint.movie_keywords.main([
+    exit_code = media_keywords.entrypoint.media_keywords.main([
         "keywords",
         "/path/to/scrubbed.srt",
     ])
 
     assert \
         exit_code == 0, \
-        "movie_keywords should exit successfully for a valid SRT"
+        "media_keywords should exit successfully for a valid SRT"
     mock_load_srt_cue_records_from_filepath.assert_called_once_with(
         "/path/to/scrubbed.srt")
     mock_build_document_text_from_cue_records.assert_called_once_with(
@@ -94,20 +94,20 @@ def test_keywords_llm_main_writes_json_dictionary_to_stdout(
         mock_upload_gemini_file.call_args_list == [
             mock.call(
                 mock_client,
-                "/tmp/movie_keywords_llm_abc/dialogue.txt"),
+                "/tmp/media_keywords_llm_abc/dialogue.txt"),
             mock.call(
                 mock_client,
                 "/project/asset/tags.txt"),
         ], \
-        "movie_keywords should upload dialogue then tags vocabulary"
+        "media_keywords should upload dialogue then tags vocabulary"
     mock_generate_gemini_keywords_response_text.assert_called_once_with(
         mock_client,
         mock_uploaded_dialogue_file,
         mock_uploaded_tags_vocabulary_file,
-        movie_keywords.config.keywords_llm.DEFAULT_MODEL_NAME_BY_LLM_PROVIDER[
-            movie_keywords.config.keywords_llm.LLM_PROVIDER_GEMINI])
+        media_keywords.config.keywords_llm.DEFAULT_MODEL_NAME_BY_LLM_PROVIDER[
+            media_keywords.config.keywords_llm.LLM_PROVIDER_GEMINI])
     mock_remove_temporary_directory.assert_called_once_with(
-        "/tmp/movie_keywords_llm_abc")
+        "/tmp/media_keywords_llm_abc")
     parsed_output = json.loads(mock_stdout.getvalue())
     assert \
         parsed_output == {
@@ -125,7 +125,7 @@ def test_keywords_llm_main_writes_json_dictionary_to_stdout(
                     "rating": "medium",
                 },
             ],
-            "prompt": movie_keywords.config.keywords_llm.KEYWORDS_LLM_PROMPT,
+            "prompt": media_keywords.config.keywords_llm.KEYWORDS_LLM_PROMPT,
             "tags": ["crime", "drama"],
             "themes": ["white collar crime"],
         }, \
@@ -143,26 +143,26 @@ def test_keywords_llm_main_writes_json_dictionary_to_stdout(
         "stderr should report Gemini tags vocabulary upload"
     assert \
         "generating keywords with Gemini model {model_name}...".format(
-            model_name=movie_keywords.config.keywords_llm.DEFAULT_MODEL_NAME_BY_LLM_PROVIDER[
-                movie_keywords.config.keywords_llm.LLM_PROVIDER_GEMINI]) \
+            model_name=media_keywords.config.keywords_llm.DEFAULT_MODEL_NAME_BY_LLM_PROVIDER[
+                media_keywords.config.keywords_llm.LLM_PROVIDER_GEMINI]) \
         in stderr_text, \
         "stderr should report Gemini generation with the configured model"
     mock_stdout_flush.assert_called()
 
 
-@mock.patch("movie_keywords.entrypoint.keywords.sys.stdout.flush")
-@mock.patch("movie_keywords.entrypoint.keywords.sys.stdout", new_callable=io.StringIO)
-@mock.patch("movie_keywords.entrypoint.keywords.sys.stderr", new_callable=io.StringIO)
-@mock.patch("movie_keywords.keywords_llm.remove_temporary_directory")
-@mock.patch("movie_keywords.keywords_llm.parse_keywords_llm_response_text")
-@mock.patch("movie_keywords.keywords_llm.generate_gemini_keywords_response_text")
-@mock.patch("movie_keywords.keywords_llm.upload_gemini_file")
-@mock.patch("movie_keywords.keywords_llm.resolve_tags_vocabulary_filepath")
-@mock.patch("movie_keywords.keywords_llm.write_temporary_dialogue_txt")
-@mock.patch("movie_keywords.keywords_llm.create_gemini_client")
-@mock.patch("movie_keywords.keywords_llm.resolve_llm_provider_name")
-@mock.patch("movie_keywords.subtitle_dialogue.build_document_text_from_cue_records")
-@mock.patch("movie_keywords.srt_cue.load_srt_cue_records_from_filepath")
+@mock.patch("media_keywords.entrypoint.keywords.sys.stdout.flush")
+@mock.patch("media_keywords.entrypoint.keywords.sys.stdout", new_callable=io.StringIO)
+@mock.patch("media_keywords.entrypoint.keywords.sys.stderr", new_callable=io.StringIO)
+@mock.patch("media_keywords.keywords_llm.remove_temporary_directory")
+@mock.patch("media_keywords.keywords_llm.parse_keywords_llm_response_text")
+@mock.patch("media_keywords.keywords_llm.generate_gemini_keywords_response_text")
+@mock.patch("media_keywords.keywords_llm.upload_gemini_file")
+@mock.patch("media_keywords.keywords_llm.resolve_tags_vocabulary_filepath")
+@mock.patch("media_keywords.keywords_llm.write_temporary_dialogue_txt")
+@mock.patch("media_keywords.keywords_llm.create_gemini_client")
+@mock.patch("media_keywords.keywords_llm.resolve_llm_provider_name")
+@mock.patch("media_keywords.subtitle_dialogue.build_document_text_from_cue_records")
+@mock.patch("media_keywords.srt_cue.load_srt_cue_records_from_filepath")
 def test_keywords_llm_main_passes_model_override_to_gemini(
         mock_load_srt_cue_records_from_filepath,
         mock_build_document_text_from_cue_records,
@@ -177,18 +177,18 @@ def test_keywords_llm_main_passes_model_override_to_gemini(
         mock_stderr,
         mock_stdout,
         mock_stdout_flush):
-    """movie_keywords --model forwards the override to Gemini generate_content."""
+    """media_keywords --model forwards the override to Gemini generate_content."""
 
     mock_load_srt_cue_records_from_filepath.return_value = [{"text": "Hi."}]
     mock_build_document_text_from_cue_records.return_value = "Hi."
     mock_resolve_llm_provider_name.return_value = \
-        movie_keywords.config.keywords_llm.LLM_PROVIDER_GEMINI
+        media_keywords.config.keywords_llm.LLM_PROVIDER_GEMINI
     mock_client = mock.Mock()
     mock_create_gemini_client.return_value = mock_client
     mock_resolve_tags_vocabulary_filepath.return_value = "/project/asset/tags.txt"
     mock_write_temporary_dialogue_txt.return_value = (
-        "/tmp/movie_keywords_llm_abc",
-        "/tmp/movie_keywords_llm_abc/dialogue.txt",
+        "/tmp/media_keywords_llm_abc",
+        "/tmp/media_keywords_llm_abc/dialogue.txt",
     )
     mock_upload_gemini_file.side_effect = [mock.Mock(), mock.Mock()]
     mock_generate_gemini_keywords_response_text.return_value = "{}"
@@ -199,7 +199,7 @@ def test_keywords_llm_main_passes_model_override_to_gemini(
         "themes": [],
     }
 
-    exit_code = movie_keywords.entrypoint.movie_keywords.main([
+    exit_code = media_keywords.entrypoint.media_keywords.main([
         "keywords",
         "/path/to/scrubbed.srt",
         "--model",
@@ -208,7 +208,7 @@ def test_keywords_llm_main_passes_model_override_to_gemini(
 
     assert \
         exit_code == 0, \
-        "movie_keywords should succeed when --model is set"
+        "media_keywords should succeed when --model is set"
     mock_generate_gemini_keywords_response_text.assert_called_once_with(
         mock_client,
         mock.ANY,
@@ -219,19 +219,19 @@ def test_keywords_llm_main_passes_model_override_to_gemini(
         "stderr should report the overridden model name"
 
 
-@mock.patch("movie_keywords.entrypoint.keywords.sys.stdout.flush")
-@mock.patch("movie_keywords.entrypoint.keywords.sys.stdout", new_callable=io.StringIO)
-@mock.patch("movie_keywords.entrypoint.keywords.sys.stderr", new_callable=io.StringIO)
-@mock.patch("movie_keywords.keywords_llm.remove_temporary_directory")
-@mock.patch("movie_keywords.keywords_llm.parse_keywords_llm_response_text")
-@mock.patch("movie_keywords.keywords_llm.generate_gemini_keywords_response_text")
-@mock.patch("movie_keywords.keywords_llm.upload_gemini_file")
-@mock.patch("movie_keywords.keywords_llm.resolve_tags_vocabulary_filepath")
-@mock.patch("movie_keywords.keywords_llm.write_temporary_dialogue_txt")
-@mock.patch("movie_keywords.keywords_llm.create_gemini_client")
-@mock.patch("movie_keywords.keywords_llm.resolve_llm_provider_name")
-@mock.patch("movie_keywords.subtitle_dialogue.build_document_text_from_cue_records")
-@mock.patch("movie_keywords.srt_cue.load_srt_cue_records_from_filepath")
+@mock.patch("media_keywords.entrypoint.keywords.sys.stdout.flush")
+@mock.patch("media_keywords.entrypoint.keywords.sys.stdout", new_callable=io.StringIO)
+@mock.patch("media_keywords.entrypoint.keywords.sys.stderr", new_callable=io.StringIO)
+@mock.patch("media_keywords.keywords_llm.remove_temporary_directory")
+@mock.patch("media_keywords.keywords_llm.parse_keywords_llm_response_text")
+@mock.patch("media_keywords.keywords_llm.generate_gemini_keywords_response_text")
+@mock.patch("media_keywords.keywords_llm.upload_gemini_file")
+@mock.patch("media_keywords.keywords_llm.resolve_tags_vocabulary_filepath")
+@mock.patch("media_keywords.keywords_llm.write_temporary_dialogue_txt")
+@mock.patch("media_keywords.keywords_llm.create_gemini_client")
+@mock.patch("media_keywords.keywords_llm.resolve_llm_provider_name")
+@mock.patch("media_keywords.subtitle_dialogue.build_document_text_from_cue_records")
+@mock.patch("media_keywords.srt_cue.load_srt_cue_records_from_filepath")
 def test_keywords_llm_main_omits_mpaa_when_imdb_id_missing(
         mock_load_srt_cue_records_from_filepath,
         mock_build_document_text_from_cue_records,
@@ -253,13 +253,13 @@ def test_keywords_llm_main_omits_mpaa_when_imdb_id_missing(
     ]
     mock_build_document_text_from_cue_records.return_value = "Hello."
     mock_resolve_llm_provider_name.return_value = \
-        movie_keywords.config.keywords_llm.LLM_PROVIDER_GEMINI
+        media_keywords.config.keywords_llm.LLM_PROVIDER_GEMINI
     mock_create_gemini_client.return_value = mock.Mock()
     mock_resolve_tags_vocabulary_filepath.return_value = \
         "/project/asset/tags.txt"
     mock_write_temporary_dialogue_txt.return_value = (
-        "/tmp/movie_keywords_llm_abc",
-        "/tmp/movie_keywords_llm_abc/dialogue.txt",
+        "/tmp/media_keywords_llm_abc",
+        "/tmp/media_keywords_llm_abc/dialogue.txt",
     )
     mock_upload_gemini_file.side_effect = [
         mock.Mock(name="dialogue"),
@@ -287,14 +287,14 @@ def test_keywords_llm_main_omits_mpaa_when_imdb_id_missing(
         "themes": ["vigilante justice"],
     }
 
-    exit_code = movie_keywords.entrypoint.movie_keywords.main([
+    exit_code = media_keywords.entrypoint.media_keywords.main([
         "keywords",
         "/path/to/scrubbed.srt",
     ])
 
     assert \
         exit_code == 0, \
-        "movie_keywords without --imdb-id should exit successfully"
+        "media_keywords without --imdb-id should exit successfully"
     parsed_output = json.loads(mock_stdout.getvalue())
     assert \
         "mpaa_rating" not in parsed_output, \
@@ -318,7 +318,7 @@ def test_keywords_llm_main_omits_mpaa_when_imdb_id_missing(
                     "rating": "medium",
                 },
             ],
-            "prompt": movie_keywords.config.keywords_llm.KEYWORDS_LLM_PROMPT,
+            "prompt": media_keywords.config.keywords_llm.KEYWORDS_LLM_PROMPT,
             "tags": ["crime"],
             "themes": ["vigilante justice"],
         }, \
@@ -330,21 +330,21 @@ def test_keywords_llm_main_omits_mpaa_when_imdb_id_missing(
         "stderr should not report an IMDb MPAA lookup without --imdb-id"
 
 
-@mock.patch("movie_keywords.entrypoint.keywords.sys.stdout.flush")
-@mock.patch("movie_keywords.entrypoint.keywords.sys.stdout", new_callable=io.StringIO)
-@mock.patch("movie_keywords.entrypoint.keywords.sys.stderr", new_callable=io.StringIO)
+@mock.patch("media_keywords.entrypoint.keywords.sys.stdout.flush")
+@mock.patch("media_keywords.entrypoint.keywords.sys.stdout", new_callable=io.StringIO)
+@mock.patch("media_keywords.entrypoint.keywords.sys.stderr", new_callable=io.StringIO)
 @mock.patch(
-    "movie_keywords.imdb_mpaa.load_official_mpaa_record_from_imdb_id")
-@mock.patch("movie_keywords.keywords_llm.remove_temporary_directory")
-@mock.patch("movie_keywords.keywords_llm.parse_keywords_llm_response_text")
-@mock.patch("movie_keywords.keywords_llm.generate_gemini_keywords_response_text")
-@mock.patch("movie_keywords.keywords_llm.upload_gemini_file")
-@mock.patch("movie_keywords.keywords_llm.resolve_tags_vocabulary_filepath")
-@mock.patch("movie_keywords.keywords_llm.write_temporary_dialogue_txt")
-@mock.patch("movie_keywords.keywords_llm.create_gemini_client")
-@mock.patch("movie_keywords.keywords_llm.resolve_llm_provider_name")
-@mock.patch("movie_keywords.subtitle_dialogue.build_document_text_from_cue_records")
-@mock.patch("movie_keywords.srt_cue.load_srt_cue_records_from_filepath")
+    "media_keywords.imdb_mpaa.load_official_mpaa_record_from_imdb_id")
+@mock.patch("media_keywords.keywords_llm.remove_temporary_directory")
+@mock.patch("media_keywords.keywords_llm.parse_keywords_llm_response_text")
+@mock.patch("media_keywords.keywords_llm.generate_gemini_keywords_response_text")
+@mock.patch("media_keywords.keywords_llm.upload_gemini_file")
+@mock.patch("media_keywords.keywords_llm.resolve_tags_vocabulary_filepath")
+@mock.patch("media_keywords.keywords_llm.write_temporary_dialogue_txt")
+@mock.patch("media_keywords.keywords_llm.create_gemini_client")
+@mock.patch("media_keywords.keywords_llm.resolve_llm_provider_name")
+@mock.patch("media_keywords.subtitle_dialogue.build_document_text_from_cue_records")
+@mock.patch("media_keywords.srt_cue.load_srt_cue_records_from_filepath")
 def test_keywords_llm_main_merges_official_mpaa_when_imdb_id_set(
         mock_load_srt_cue_records_from_filepath,
         mock_build_document_text_from_cue_records,
@@ -367,13 +367,13 @@ def test_keywords_llm_main_merges_official_mpaa_when_imdb_id_set(
     ]
     mock_build_document_text_from_cue_records.return_value = "Hello."
     mock_resolve_llm_provider_name.return_value = \
-        movie_keywords.config.keywords_llm.LLM_PROVIDER_GEMINI
+        media_keywords.config.keywords_llm.LLM_PROVIDER_GEMINI
     mock_create_gemini_client.return_value = mock.Mock()
     mock_resolve_tags_vocabulary_filepath.return_value = \
         "/project/asset/tags.txt"
     mock_write_temporary_dialogue_txt.return_value = (
-        "/tmp/movie_keywords_llm_abc",
-        "/tmp/movie_keywords_llm_abc/dialogue.txt",
+        "/tmp/media_keywords_llm_abc",
+        "/tmp/media_keywords_llm_abc/dialogue.txt",
     )
     mock_upload_gemini_file.side_effect = [
         mock.Mock(name="dialogue"),
@@ -404,7 +404,7 @@ def test_keywords_llm_main_merges_official_mpaa_when_imdb_id_set(
         "mpaa_rating": "R",
     }
 
-    exit_code = movie_keywords.entrypoint.movie_keywords.main([
+    exit_code = media_keywords.entrypoint.media_keywords.main([
         "keywords",
         "/path/to/scrubbed.srt",
         "--imdb-id",
@@ -413,7 +413,7 @@ def test_keywords_llm_main_merges_official_mpaa_when_imdb_id_set(
 
     assert \
         exit_code == 0, \
-        "movie_keywords with --imdb-id should exit successfully"
+        "media_keywords with --imdb-id should exit successfully"
     mock_load_official_mpaa_record_from_imdb_id.assert_called_once_with(
         "tt2140479")
     parsed_output = json.loads(mock_stdout.getvalue())
@@ -436,7 +436,7 @@ def test_keywords_llm_main_merges_official_mpaa_when_imdb_id_set(
             "mpaa_explanation": (
                 "Rated R for strong violence and language throughout"),
             "mpaa_rating": "R",
-            "prompt": movie_keywords.config.keywords_llm.KEYWORDS_LLM_PROMPT,
+            "prompt": media_keywords.config.keywords_llm.KEYWORDS_LLM_PROMPT,
             "tags": ["crime"],
             "themes": ["vigilante justice"],
         }, \

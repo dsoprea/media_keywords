@@ -4,7 +4,7 @@ import re
 
 import tabulate
 
-import movie_keywords.cli_progress
+import media_keywords.cli_progress
 
 
 _WORD_TOKEN_PATTERN = re.compile(r"[\w']+")
@@ -96,7 +96,7 @@ def scan_profanity_from_cue_records(cue_records, show_progress=False):
 
     # Progress is optional so unit tests can scan without a stderr bar.
     if show_progress and len(cue_records) > 0:
-        progress_bar = movie_keywords.cli_progress.StderrProgressBar(len(cue_records))
+        progress_bar = media_keywords.cli_progress.StderrProgressBar(len(cue_records))
 
     try:
         for cue_record in cue_records:

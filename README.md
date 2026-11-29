@@ -1,11 +1,11 @@
-# movie_keywords
+# media_keywords
 
 Extract LLM-backed movie tags, themes, and Common Sense Media-style content notes from scrubbed SubRip dialogue.
 
 ## Install
 
 ```bash
-cd movie_keywords
+cd media_keywords
 pip install -e ".[dev,profanity]"
 ```
 
@@ -30,8 +30,8 @@ export GEMINI_API_SECRET=your_key_here
 ## Usage
 
 ```bash
-movie_keywords keywords SRT_FILEPATH [--imdb-id IMDB_ID] [--model MODEL_NAME]
-movie_keywords profanity SRT_FILEPATH [--table]
+media_keywords keywords SRT_FILEPATH [--imdb-id IMDB_ID] [--model MODEL_NAME]
+media_keywords profanity SRT_FILEPATH [--table]
 ```
 
 **Profanity** scans a scrubbed SubRip file with better-profanity (no Gemini key). Default stdout is JSON Lines (`profanity.jsonl` shape: one object per profane cue); **`--table`** prints profane cues as a human-readable table.

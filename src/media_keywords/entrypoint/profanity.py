@@ -1,13 +1,13 @@
 import argparse
 import sys
 
-import movie_keywords.config.entrypoint.movie_keywords
-import movie_keywords.srt_cue
-import movie_keywords.subtitle_profanity
+import media_keywords.config.entrypoint.media_keywords
+import media_keywords.srt_cue
+import media_keywords.subtitle_profanity
 
 
 def register_profanity_subcommand(subparsers):
-    """Register the profanity subcommand on the movie_keywords root parser."""
+    """Register the profanity subcommand on the media_keywords root parser."""
 
     profanity_parser = subparsers.add_parser(
         "profanity",
@@ -26,11 +26,11 @@ def register_profanity_subcommand(subparsers):
 
 
 def build_argument_parser():
-    """Build argparse for movie_keywords profanity."""
+    """Build argparse for media_keywords profanity."""
 
     parser = argparse.ArgumentParser(
         prog="{prog_name} profanity".format(
-            prog_name=movie_keywords.config.entrypoint.movie_keywords.PROG_NAME),
+            prog_name=media_keywords.config.entrypoint.media_keywords.PROG_NAME),
         description="Detect profanity in a scrubbed SubRip file")
 
     parser.add_argument(
@@ -48,16 +48,16 @@ def run_profanity(arguments):
     """Detect profanity in one scrubbed SubRip file."""
 
     # Load cues, then scan once with a stderr tqdm bar for word totals and hits.
-    cue_records = movie_keywords.srt_cue.load_srt_cue_records_from_filepath(
+    cue_records = media_keywords.srt_cue.load_srt_cue_records_from_filepath(
         arguments.srt_filepath)
     _, profanity_cue_records = \
-        movie_keywords.subtitle_profanity.scan_profanity_from_cue_records(
+        media_keywords.subtitle_profanity.scan_profanity_from_cue_records(
             cue_records,
             show_progress=True)
 
     # Table mode lists each profane cue by offset; default stdout is JSON Lines.
     if arguments.table:
-        table_text = movie_keywords.subtitle_profanity.format_profanity_cue_records_table(
+        table_text = media_keywords.subtitle_profanity.format_profanity_cue_records_table(
             profanity_cue_records)
         sys.stdout.write(table_text)
         sys.stdout.write("\n\n")
@@ -65,7 +65,7 @@ def run_profanity(arguments):
 
         return 0
 
-    jsonl_text = movie_keywords.subtitle_profanity.format_profanity_cue_records_jsonl(
+    jsonl_text = media_keywords.subtitle_profanity.format_profanity_cue_records_jsonl(
         profanity_cue_records)
     sys.stdout.write(jsonl_text)
     sys.stdout.flush()

@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
 
-# Run movie_keywords in Docker; forwards arguments to the container entrypoint.
+# Run media_keywords in Docker; forwards arguments to the container entrypoint.
 
 set -euo pipefail
 
 SCRIPT_DIRECTORY_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-IMAGE_TAG="movie_keywords:latest"
+IMAGE_TAG="media_keywords:latest"
 
 usage_help() {
   echo "Usage: $(basename "$0") [SUBCOMMAND] SRT_FILEPATH [flags...]"
   echo "  SUBCOMMAND    keywords (default) or profanity"
   echo "  -h, --help    Show this help"
   echo ""
-  echo "Keywords: requires GEMINI_API_SECRET; runs movie_keywords keywords SRT_FILEPATH …"
-  echo "Profanity: runs movie_keywords profanity SRT_FILEPATH …"
+  echo "Keywords: requires GEMINI_API_SECRET; runs media_keywords keywords SRT_FILEPATH …"
+  echo "Profanity: runs media_keywords profanity SRT_FILEPATH …"
   echo ""
   echo "Build the image with: ${SCRIPT_DIRECTORY_PATH}/build.sh"
   echo "Bind-mounts SRT_FILEPATH read-only at the same absolute path inside the container."

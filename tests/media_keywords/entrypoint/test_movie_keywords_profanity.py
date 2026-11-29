@@ -1,14 +1,14 @@
 import io
 from unittest import mock
 
-import movie_keywords.entrypoint.profanity
+import media_keywords.entrypoint.profanity
 
 
-@mock.patch("movie_keywords.entrypoint.profanity.sys.stdout.flush")
-@mock.patch("movie_keywords.entrypoint.profanity.sys.stdout", new_callable=io.StringIO)
-@mock.patch("movie_keywords.subtitle_profanity.format_profanity_cue_records_jsonl")
-@mock.patch("movie_keywords.subtitle_profanity.scan_profanity_from_cue_records")
-@mock.patch("movie_keywords.srt_cue.load_srt_cue_records_from_filepath")
+@mock.patch("media_keywords.entrypoint.profanity.sys.stdout.flush")
+@mock.patch("media_keywords.entrypoint.profanity.sys.stdout", new_callable=io.StringIO)
+@mock.patch("media_keywords.subtitle_profanity.format_profanity_cue_records_jsonl")
+@mock.patch("media_keywords.subtitle_profanity.scan_profanity_from_cue_records")
+@mock.patch("media_keywords.srt_cue.load_srt_cue_records_from_filepath")
 def test_profanity_main_writes_jsonl_to_stdout(
         mock_load_srt_cue_records_from_filepath,
         mock_scan_profanity_from_cue_records,
@@ -36,7 +36,7 @@ def test_profanity_main_writes_jsonl_to_stdout(
         '{"cue_number": 1, "start_seconds": 1.0, "stop_seconds": 2.0, '
         '"words": ["damn", "hell"]}\n')
 
-    exit_code = movie_keywords.entrypoint.profanity.main([
+    exit_code = media_keywords.entrypoint.profanity.main([
         "/path/to/scrubbed.srt",
     ])
 
@@ -54,11 +54,11 @@ def test_profanity_main_writes_jsonl_to_stdout(
     mock_stdout_flush.assert_called_once()
 
 
-@mock.patch("movie_keywords.entrypoint.profanity.sys.stdout.flush")
-@mock.patch("movie_keywords.entrypoint.profanity.sys.stdout", new_callable=io.StringIO)
-@mock.patch("movie_keywords.subtitle_profanity.format_profanity_cue_records_jsonl")
-@mock.patch("movie_keywords.subtitle_profanity.scan_profanity_from_cue_records")
-@mock.patch("movie_keywords.srt_cue.load_srt_cue_records_from_filepath")
+@mock.patch("media_keywords.entrypoint.profanity.sys.stdout.flush")
+@mock.patch("media_keywords.entrypoint.profanity.sys.stdout", new_callable=io.StringIO)
+@mock.patch("media_keywords.subtitle_profanity.format_profanity_cue_records_jsonl")
+@mock.patch("media_keywords.subtitle_profanity.scan_profanity_from_cue_records")
+@mock.patch("media_keywords.srt_cue.load_srt_cue_records_from_filepath")
 def test_profanity_main_writes_empty_stdout_when_no_profanity_found(
         mock_load_srt_cue_records_from_filepath,
         mock_scan_profanity_from_cue_records,
@@ -72,7 +72,7 @@ def test_profanity_main_writes_empty_stdout_when_no_profanity_found(
     mock_scan_profanity_from_cue_records.return_value = ({}, [])
     mock_format_profanity_cue_records_jsonl.return_value = ""
 
-    exit_code = movie_keywords.entrypoint.profanity.main([
+    exit_code = media_keywords.entrypoint.profanity.main([
         "/path/to/scrubbed.srt",
     ])
 
@@ -82,11 +82,11 @@ def test_profanity_main_writes_empty_stdout_when_no_profanity_found(
     mock_stdout_flush.assert_called_once()
 
 
-@mock.patch("movie_keywords.entrypoint.profanity.sys.stdout.flush")
-@mock.patch("movie_keywords.entrypoint.profanity.sys.stdout", new_callable=io.StringIO)
-@mock.patch("movie_keywords.subtitle_profanity.format_profanity_cue_records_table")
-@mock.patch("movie_keywords.subtitle_profanity.scan_profanity_from_cue_records")
-@mock.patch("movie_keywords.srt_cue.load_srt_cue_records_from_filepath")
+@mock.patch("media_keywords.entrypoint.profanity.sys.stdout.flush")
+@mock.patch("media_keywords.entrypoint.profanity.sys.stdout", new_callable=io.StringIO)
+@mock.patch("media_keywords.subtitle_profanity.format_profanity_cue_records_table")
+@mock.patch("media_keywords.subtitle_profanity.scan_profanity_from_cue_records")
+@mock.patch("media_keywords.srt_cue.load_srt_cue_records_from_filepath")
 def test_profanity_main_writes_table_when_table_flag_set(
         mock_load_srt_cue_records_from_filepath,
         mock_scan_profanity_from_cue_records,
@@ -112,7 +112,7 @@ def test_profanity_main_writes_table_when_table_flag_set(
         "---  -------------  -------------  -----\n"
         "1    00:00:01.500   00:00:02.000   damn")
 
-    exit_code = movie_keywords.entrypoint.profanity.main([
+    exit_code = media_keywords.entrypoint.profanity.main([
         "/path/to/scrubbed.srt",
         "--table",
     ])

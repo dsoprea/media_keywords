@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 
-# Build the movie_keywords Docker image.
+# Build the media_keywords Docker image.
 
 set -euo pipefail
 
 SCRIPT_DIRECTORY_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIRECTORY_PATH="$(cd "${SCRIPT_DIRECTORY_PATH}/.." && pwd)"
 REQUIREMENTS_DOCKER_FILEPATH="${PROJECT_DIRECTORY_PATH}/requirements.docker.txt"
-IMAGE_TAG="movie_keywords:latest"
+IMAGE_TAG="media_keywords:latest"
 
 die() {
   echo "error: $*" >&2

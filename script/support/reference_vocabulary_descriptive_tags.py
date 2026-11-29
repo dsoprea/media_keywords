@@ -16,7 +16,7 @@ _SRC_DIRECTORY_PATH = os.path.join(
 if _SRC_DIRECTORY_PATH not in sys.path:
     sys.path.insert(0, _SRC_DIRECTORY_PATH)
 
-import movie_keywords.plot_tags
+import media_keywords.plot_tags
 
 
 TAGS_TXT_FILENAME = "tags.txt"
@@ -69,7 +69,7 @@ def write_tags_descriptive_txt(tags_descriptive_txt_filepath, tag_labels):
     distilled_tag_labels = []
 
     for tag_label in tag_labels:
-        distilled_tag_label = movie_keywords.plot_tags.distill_plot_tag_text(tag_label)
+        distilled_tag_label = media_keywords.plot_tags.distill_plot_tag_text(tag_label)
 
         if distilled_tag_label == "":
             continue

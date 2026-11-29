@@ -2,13 +2,13 @@ from unittest import mock
 
 import pytest
 
-import movie_keywords.imdb_mpaa
+import media_keywords.imdb_mpaa
 
 
 def test_normalize_imdb_title_id_accepts_tt_prefix():
     """normalize_imdb_title_id keeps a canonical tt… title ID."""
 
-    normalized_imdb_title_id = movie_keywords.imdb_mpaa.normalize_imdb_title_id(
+    normalized_imdb_title_id = media_keywords.imdb_mpaa.normalize_imdb_title_id(
         "tt2140479")
 
     assert \
@@ -19,7 +19,7 @@ def test_normalize_imdb_title_id_accepts_tt_prefix():
 def test_normalize_imdb_title_id_accepts_digits_only():
     """normalize_imdb_title_id adds the tt prefix to bare digit IDs."""
 
-    normalized_imdb_title_id = movie_keywords.imdb_mpaa.normalize_imdb_title_id(
+    normalized_imdb_title_id = media_keywords.imdb_mpaa.normalize_imdb_title_id(
         "2140479")
 
     assert \
@@ -31,13 +31,13 @@ def test_normalize_imdb_title_id_raises_for_invalid_value():
     """normalize_imdb_title_id rejects non-digit IMDb IDs."""
 
     with pytest.raises(ValueError, match="digits or tt"):
-        movie_keywords.imdb_mpaa.normalize_imdb_title_id("not-an-id")
+        media_keywords.imdb_mpaa.normalize_imdb_title_id("not-an-id")
 
 
 def test_parse_mpaa_rating_letter_from_text_reads_rated_reason():
     """parse_mpaa_rating_letter_from_text reads the letter from a Rated… string."""
 
-    rating_letter = movie_keywords.imdb_mpaa.parse_mpaa_rating_letter_from_text(
+    rating_letter = media_keywords.imdb_mpaa.parse_mpaa_rating_letter_from_text(
         "Rated R for strong violence and language throughout")
 
     assert \
@@ -48,7 +48,7 @@ def test_parse_mpaa_rating_letter_from_text_reads_rated_reason():
 def test_parse_mpaa_rating_letter_from_text_prefers_theatrical_over_tv():
     """parse_mpaa_rating_letter_from_text ignores TV ratings in US cert text."""
 
-    rating_letter = movie_keywords.imdb_mpaa.parse_mpaa_rating_letter_from_text(
+    rating_letter = media_keywords.imdb_mpaa.parse_mpaa_rating_letter_from_text(
         "TV-14 DLV :: R certificate #50028")
 
     assert \
@@ -56,7 +56,7 @@ def test_parse_mpaa_rating_letter_from_text_prefers_theatrical_over_tv():
         "US dual TV/theatrical certificates should yield theatrical R"
 
 
-@mock.patch("movie_keywords.imdb_mpaa._load_imdbinfo_module")
+@mock.patch("media_keywords.imdb_mpaa._load_imdbinfo_module")
 def test_load_official_mpaa_record_from_imdb_id_uses_mpaa_field(
         mock_load_imdbinfo_module):
     """load_official_mpaa_record_from_imdb_id maps imdbinfo.mpaa to contract keys."""
@@ -71,7 +71,7 @@ def test_load_official_mpaa_record_from_imdb_id_uses_mpaa_field(
     mock_load_imdbinfo_module.return_value = mock_imdbinfo_module
 
     mpaa_record = \
-        movie_keywords.imdb_mpaa.load_official_mpaa_record_from_imdb_id(
+        media_keywords.imdb_mpaa.load_official_mpaa_record_from_imdb_id(
             "2140479")
 
     assert \
@@ -84,7 +84,7 @@ def test_load_official_mpaa_record_from_imdb_id_uses_mpaa_field(
     mock_imdbinfo_module.get_movie.assert_called_once_with("tt2140479")
 
 
-@mock.patch("movie_keywords.imdb_mpaa._load_imdbinfo_module")
+@mock.patch("media_keywords.imdb_mpaa._load_imdbinfo_module")
 def test_load_official_mpaa_record_from_imdb_id_falls_back_to_us_certificate(
         mock_load_imdbinfo_module):
     """load_official_mpaa_record_from_imdb_id uses US certificates when mpaa is empty."""
@@ -100,7 +100,7 @@ def test_load_official_mpaa_record_from_imdb_id_falls_back_to_us_certificate(
     mock_load_imdbinfo_module.return_value = mock_imdbinfo_module
 
     mpaa_record = \
-        movie_keywords.imdb_mpaa.load_official_mpaa_record_from_imdb_id(
+        media_keywords.imdb_mpaa.load_official_mpaa_record_from_imdb_id(
             "tt2140479")
 
     assert \

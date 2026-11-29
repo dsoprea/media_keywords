@@ -14,4 +14,4 @@ WORKDIR /build
 
 RUN pip install --no-cache-dir -e ".[profanity]"
 
-ENTRYPOINT ["movie_keywords"]
+ENTRYPOINT ["media_keywords"]

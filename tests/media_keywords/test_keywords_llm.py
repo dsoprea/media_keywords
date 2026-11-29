@@ -4,21 +4,21 @@ from unittest import mock
 
 import pytest
 
-import movie_keywords.config.keywords_llm
-import movie_keywords.keywords_llm
+import media_keywords.config.keywords_llm
+import media_keywords.keywords_llm
 
 
 def test_resolve_llm_provider_name_returns_gemini_when_secret_set(monkeypatch):
     """resolve_llm_provider_name selects gemini when GEMINI_API_SECRET is set."""
 
     monkeypatch.setenv(
-        movie_keywords.config.keywords_llm.GEMINI_API_SECRET_ENV_NAME,
+        media_keywords.config.keywords_llm.GEMINI_API_SECRET_ENV_NAME,
         "test-secret")
 
-    provider_name = movie_keywords.keywords_llm.resolve_llm_provider_name()
+    provider_name = media_keywords.keywords_llm.resolve_llm_provider_name()
 
     assert \
-        provider_name == movie_keywords.config.keywords_llm.LLM_PROVIDER_GEMINI, \
+        provider_name == media_keywords.config.keywords_llm.LLM_PROVIDER_GEMINI, \
         "GEMINI_API_SECRET should select the gemini provider"
 
 
@@ -26,43 +26,43 @@ def test_resolve_llm_provider_name_raises_when_secret_missing(monkeypatch):
     """resolve_llm_provider_name fails when no provider env is configured."""
 
     monkeypatch.delenv(
-        movie_keywords.config.keywords_llm.GEMINI_API_SECRET_ENV_NAME,
+        media_keywords.config.keywords_llm.GEMINI_API_SECRET_ENV_NAME,
         raising=False)
 
     with pytest.raises(ValueError, match="no LLM provider configured"):
-        movie_keywords.keywords_llm.resolve_llm_provider_name()
+        media_keywords.keywords_llm.resolve_llm_provider_name()
 
 
 def test_resolve_llm_provider_name_raises_when_secret_empty(monkeypatch):
     """resolve_llm_provider_name fails when GEMINI_API_SECRET is empty."""
 
     monkeypatch.setenv(
-        movie_keywords.config.keywords_llm.GEMINI_API_SECRET_ENV_NAME,
+        media_keywords.config.keywords_llm.GEMINI_API_SECRET_ENV_NAME,
         "")
 
     with pytest.raises(ValueError, match="no LLM provider configured"):
-        movie_keywords.keywords_llm.resolve_llm_provider_name()
+        media_keywords.keywords_llm.resolve_llm_provider_name()
 
 
 def test_resolve_llm_model_name_returns_provider_default():
     """resolve_llm_model_name uses DEFAULT_MODEL_NAME_BY_LLM_PROVIDER when no override."""
 
-    model_name = movie_keywords.keywords_llm.resolve_llm_model_name(
-        movie_keywords.config.keywords_llm.LLM_PROVIDER_GEMINI,
+    model_name = media_keywords.keywords_llm.resolve_llm_model_name(
+        media_keywords.config.keywords_llm.LLM_PROVIDER_GEMINI,
         None)
 
     assert \
         model_name == \
-        movie_keywords.config.keywords_llm.DEFAULT_MODEL_NAME_BY_LLM_PROVIDER[
-            movie_keywords.config.keywords_llm.LLM_PROVIDER_GEMINI], \
+        media_keywords.config.keywords_llm.DEFAULT_MODEL_NAME_BY_LLM_PROVIDER[
+            media_keywords.config.keywords_llm.LLM_PROVIDER_GEMINI], \
         "gemini provider should use DEFAULT_MODEL_NAME_BY_LLM_PROVIDER"
 
 
 def test_resolve_llm_model_name_honors_override():
     """resolve_llm_model_name returns the override when one is supplied."""
 
-    model_name = movie_keywords.keywords_llm.resolve_llm_model_name(
-        movie_keywords.config.keywords_llm.LLM_PROVIDER_GEMINI,
+    model_name = media_keywords.keywords_llm.resolve_llm_model_name(
+        media_keywords.config.keywords_llm.LLM_PROVIDER_GEMINI,
         "gemini-2.0-flash")
 
     assert \
@@ -74,7 +74,7 @@ def test_resolve_llm_model_name_raises_for_unknown_provider():
     """resolve_llm_model_name fails when no default exists for the provider."""
 
     with pytest.raises(ValueError, match="no default model configured"):
-        movie_keywords.keywords_llm.resolve_llm_model_name(
+        media_keywords.keywords_llm.resolve_llm_model_name(
             "unknown_provider",
             None)
 
@@ -83,7 +83,7 @@ def test_resolve_tags_vocabulary_filepath_finds_asset_tags_txt():
     """resolve_tags_vocabulary_filepath returns the project asset/tags.txt."""
 
     tags_vocabulary_filepath = \
-        movie_keywords.keywords_llm.resolve_tags_vocabulary_filepath()
+        media_keywords.keywords_llm.resolve_tags_vocabulary_filepath()
 
     assert \
         os.path.isfile(tags_vocabulary_filepath), \
@@ -124,7 +124,7 @@ def test_parse_keywords_llm_response_text_accepts_raw_json():
     }
     response_text = json.dumps(response_record)
 
-    parsed_record = movie_keywords.keywords_llm.parse_keywords_llm_response_text(
+    parsed_record = media_keywords.keywords_llm.parse_keywords_llm_response_text(
         response_text)
 
     assert \
@@ -156,7 +156,7 @@ def test_parse_keywords_llm_response_text_strips_markdown_fence():
     response_text = "```json\n{body}\n```".format(
         body=json.dumps(response_record))
 
-    parsed_record = movie_keywords.keywords_llm.parse_keywords_llm_response_text(
+    parsed_record = media_keywords.keywords_llm.parse_keywords_llm_response_text(
         response_text)
 
     assert \
@@ -180,7 +180,7 @@ def test_parse_keywords_llm_response_text_raises_when_key_missing():
     })
 
     with pytest.raises(ValueError, match="missing required key"):
-        movie_keywords.keywords_llm.parse_keywords_llm_response_text(
+        media_keywords.keywords_llm.parse_keywords_llm_response_text(
             response_text)
 
 
@@ -197,7 +197,7 @@ def test_parse_keywords_llm_response_text_raises_when_content_item_not_object():
     })
 
     with pytest.raises(ValueError, match="must be an object"):
-        movie_keywords.keywords_llm.parse_keywords_llm_response_text(
+        media_keywords.keywords_llm.parse_keywords_llm_response_text(
             response_text)
 
 
@@ -218,12 +218,12 @@ def test_parse_keywords_llm_response_text_raises_when_rating_below_minimum():
     })
 
     with pytest.raises(ValueError, match="below minimum"):
-        movie_keywords.keywords_llm.parse_keywords_llm_response_text(
+        media_keywords.keywords_llm.parse_keywords_llm_response_text(
             response_text)
 
 
-@mock.patch("movie_keywords.keywords_llm.resolve_tags_vocabulary_filepath")
-@mock.patch("movie_keywords.keywords_llm._load_google_genai_module")
+@mock.patch("media_keywords.keywords_llm.resolve_tags_vocabulary_filepath")
+@mock.patch("media_keywords.keywords_llm._load_google_genai_module")
 def test_extract_keywords_llm_from_document_text_uses_gemini_file_upload(
         mock_load_google_genai_module,
         mock_resolve_tags_vocabulary_filepath,
@@ -232,7 +232,7 @@ def test_extract_keywords_llm_from_document_text_uses_gemini_file_upload(
     """extract_keywords_llm_from_document_text uploads dialogue and tags."""
 
     monkeypatch.setenv(
-        movie_keywords.config.keywords_llm.GEMINI_API_SECRET_ENV_NAME,
+        media_keywords.config.keywords_llm.GEMINI_API_SECRET_ENV_NAME,
         "test-secret")
 
     tags_vocabulary_filepath = os.path.join(str(tmp_path), "tags.txt")
@@ -281,7 +281,7 @@ def test_extract_keywords_llm_from_document_text_uses_gemini_file_upload(
     mock_load_google_genai_module.return_value = mock_google_genai_module
 
     parsed_record = \
-        movie_keywords.keywords_llm.extract_keywords_llm_from_document_text(
+        media_keywords.keywords_llm.extract_keywords_llm_from_document_text(
             "Hello.\nWorld.")
 
     assert \
@@ -296,12 +296,12 @@ def test_extract_keywords_llm_from_document_text_uses_gemini_file_upload(
     generate_content_kwargs = mock_models.generate_content.call_args.kwargs
     assert \
         generate_content_kwargs["model"] == \
-        movie_keywords.config.keywords_llm.DEFAULT_MODEL_NAME_BY_LLM_PROVIDER[
-            movie_keywords.config.keywords_llm.LLM_PROVIDER_GEMINI], \
+        media_keywords.config.keywords_llm.DEFAULT_MODEL_NAME_BY_LLM_PROVIDER[
+            media_keywords.config.keywords_llm.LLM_PROVIDER_GEMINI], \
         "generate_content should use the configured Gemini model"
     assert \
         generate_content_kwargs["contents"][0] == \
-        movie_keywords.config.keywords_llm.KEYWORDS_LLM_PROMPT, \
+        media_keywords.config.keywords_llm.KEYWORDS_LLM_PROMPT, \
         "generate_content should include the keywords_llm prompt"
     assert \
         generate_content_kwargs["contents"][1] is mock_uploaded_dialogue_file, \

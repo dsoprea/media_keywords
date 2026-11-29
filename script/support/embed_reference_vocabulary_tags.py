@@ -47,7 +47,7 @@ def build_argument_parser():
     parser = argparse.ArgumentParser(
         description=(
             "Write embedded reference vocabulary tag tuples under "
-            "src/movie_keywords/config/ from reference_vocabularies/*/tags_descriptive.txt"))
+            "src/media_keywords/config/ from reference_vocabularies/*/tags_descriptive.txt"))
     parser.add_argument(
         "repository_root",
         help="Repository root containing reference_vocabularies/ and src/")
@@ -103,7 +103,7 @@ def write_embedded_reference_vocabulary_config_modules(
     config_directory_path = os.path.join(
         repository_root,
         "src",
-        "movie_keywords",
+        "media_keywords",
         "config")
 
     for reference_vocabulary_config_spec in reference_vocabulary_config_specs:

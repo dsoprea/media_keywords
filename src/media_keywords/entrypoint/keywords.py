@@ -1,15 +1,15 @@
 import json
 import sys
 
-import movie_keywords.config.keywords_llm
-import movie_keywords.imdb_mpaa
-import movie_keywords.keywords_llm
-import movie_keywords.srt_cue
-import movie_keywords.subtitle_dialogue
+import media_keywords.config.keywords_llm
+import media_keywords.imdb_mpaa
+import media_keywords.keywords_llm
+import media_keywords.srt_cue
+import media_keywords.subtitle_dialogue
 
 
 def register_keywords_subcommand(subparsers):
-    """Register the keywords subcommand on the movie_keywords root parser."""
+    """Register the keywords subcommand on the media_keywords root parser."""
 
     keywords_parser = subparsers.add_parser(
         "keywords",
@@ -32,8 +32,8 @@ def register_keywords_subcommand(subparsers):
             "IMDb title ID (tt… or digits); when set, load official "
             "mpaa_rating and mpaa_explanation from IMDb"))
     gemini_default_model_name = \
-        movie_keywords.config.keywords_llm.DEFAULT_MODEL_NAME_BY_LLM_PROVIDER[
-            movie_keywords.config.keywords_llm.LLM_PROVIDER_GEMINI]
+        media_keywords.config.keywords_llm.DEFAULT_MODEL_NAME_BY_LLM_PROVIDER[
+            media_keywords.config.keywords_llm.LLM_PROVIDER_GEMINI]
     keywords_parser.add_argument(
         "--model",
         metavar="MODEL_NAME",
@@ -53,46 +53,46 @@ def run_keywords(arguments):
         "loading SubRip cues from {srt_filepath}...\n".format(
             srt_filepath=arguments.srt_filepath))
     sys.stderr.flush()
-    cue_records = movie_keywords.srt_cue.load_srt_cue_records_from_filepath(
+    cue_records = media_keywords.srt_cue.load_srt_cue_records_from_filepath(
         arguments.srt_filepath)
 
     sys.stderr.write("building contiguous dialogue text...\n")
     sys.stderr.flush()
     document_text = \
-        movie_keywords.subtitle_dialogue.build_document_text_from_cue_records(
+        media_keywords.subtitle_dialogue.build_document_text_from_cue_records(
             cue_records)
 
     # Resolve provider, then run the Gemini upload + generate + parse path.
     sys.stderr.write("resolving LLM provider...\n")
     sys.stderr.flush()
-    provider_name = movie_keywords.keywords_llm.resolve_llm_provider_name()
-    model_name = movie_keywords.keywords_llm.resolve_llm_model_name(
+    provider_name = media_keywords.keywords_llm.resolve_llm_provider_name()
+    model_name = media_keywords.keywords_llm.resolve_llm_model_name(
         provider_name,
         arguments.model)
 
-    if provider_name != movie_keywords.config.keywords_llm.LLM_PROVIDER_GEMINI:
+    if provider_name != media_keywords.config.keywords_llm.LLM_PROVIDER_GEMINI:
         raise ValueError(
             "unsupported LLM provider {provider_name!r}".format(
                 provider_name=provider_name))
 
     sys.stderr.write("creating Gemini client...\n")
     sys.stderr.flush()
-    client = movie_keywords.keywords_llm.create_gemini_client()
+    client = media_keywords.keywords_llm.create_gemini_client()
 
     sys.stderr.write("resolving tags vocabulary filepath...\n")
     sys.stderr.flush()
     tags_vocabulary_filepath = \
-        movie_keywords.keywords_llm.resolve_tags_vocabulary_filepath()
+        media_keywords.keywords_llm.resolve_tags_vocabulary_filepath()
 
     sys.stderr.write("writing temporary dialogue attachment...\n")
     sys.stderr.flush()
     temporary_directory_path, document_txt_filepath = \
-        movie_keywords.keywords_llm.write_temporary_dialogue_txt(document_text)
+        media_keywords.keywords_llm.write_temporary_dialogue_txt(document_text)
 
     try:
         sys.stderr.write("uploading dialogue attachment to Gemini...\n")
         sys.stderr.flush()
-        uploaded_dialogue_file = movie_keywords.keywords_llm.upload_gemini_file(
+        uploaded_dialogue_file = media_keywords.keywords_llm.upload_gemini_file(
             client,
             document_txt_filepath)
 
@@ -101,7 +101,7 @@ def run_keywords(arguments):
                 tags_vocabulary_filepath=tags_vocabulary_filepath))
         sys.stderr.flush()
         uploaded_tags_vocabulary_file = \
-            movie_keywords.keywords_llm.upload_gemini_file(
+            media_keywords.keywords_llm.upload_gemini_file(
                 client,
                 tags_vocabulary_filepath)
 
@@ -110,7 +110,7 @@ def run_keywords(arguments):
                 model_name=model_name))
         sys.stderr.flush()
         response_text = \
-            movie_keywords.keywords_llm.generate_gemini_keywords_response_text(
+            media_keywords.keywords_llm.generate_gemini_keywords_response_text(
                 client,
                 uploaded_dialogue_file,
                 uploaded_tags_vocabulary_file,
@@ -119,29 +119,29 @@ def run_keywords(arguments):
         sys.stderr.write("parsing LLM JSON response...\n")
         sys.stderr.flush()
         response_record = \
-            movie_keywords.keywords_llm.parse_keywords_llm_response_text(
+            media_keywords.keywords_llm.parse_keywords_llm_response_text(
                 response_text)
     finally:
-        movie_keywords.keywords_llm.remove_temporary_directory(
+        media_keywords.keywords_llm.remove_temporary_directory(
             temporary_directory_path)
 
     # Never keep LLM-invented MPAA keys; only IMDb may supply them.
     try:
         del response_record[
-            movie_keywords.config.keywords_llm.RESPONSE_KEY_MPAA_RATING]
+            media_keywords.config.keywords_llm.RESPONSE_KEY_MPAA_RATING]
     except KeyError:
         pass
 
     try:
         del response_record[
-            movie_keywords.config.keywords_llm.RESPONSE_KEY_MPAA_EXPLANATION]
+            media_keywords.config.keywords_llm.RESPONSE_KEY_MPAA_EXPLANATION]
     except KeyError:
         pass
 
     # Record the exact Gemini instruction text used for this run.
     response_record[
-        movie_keywords.config.keywords_llm.RESPONSE_KEY_PROMPT] = \
-        movie_keywords.config.keywords_llm.KEYWORDS_LLM_PROMPT
+        media_keywords.config.keywords_llm.RESPONSE_KEY_PROMPT] = \
+        media_keywords.config.keywords_llm.KEYWORDS_LLM_PROMPT
 
     # Official MPAA fields come only from IMDb when --imdb-id is supplied.
     if arguments.imdb_id is not None:
@@ -150,11 +150,11 @@ def run_keywords(arguments):
                 imdb_id=arguments.imdb_id))
         sys.stderr.flush()
         mpaa_record = \
-            movie_keywords.imdb_mpaa.load_official_mpaa_record_from_imdb_id(
+            media_keywords.imdb_mpaa.load_official_mpaa_record_from_imdb_id(
                 arguments.imdb_id)
         response_record.update(mpaa_record)
 
-    sys.stderr.write("writing movie_keywords JSON to stdout...\n")
+    sys.stderr.write("writing media_keywords JSON to stdout...\n")
     sys.stderr.flush()
     json_text = json.dumps(
         response_record,

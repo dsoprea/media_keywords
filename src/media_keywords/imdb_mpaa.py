@@ -2,8 +2,8 @@
 
 import re
 
-import movie_keywords.config.imdb_mpaa
-import movie_keywords.config.keywords_llm
+import media_keywords.config.imdb_mpaa
+import media_keywords.config.keywords_llm
 
 
 _IMDB_TITLE_ID_DIGITS_PATTERN = re.compile(r"^\d+$")
@@ -11,7 +11,7 @@ _MPAA_RATING_LETTER_PATTERN = re.compile(
     r"\b({letters})\b".format(
         letters="|".join(
             re.escape(letter)
-            for letter in movie_keywords.config.imdb_mpaa.MPAA_RATING_LETTER_CHOICES)))
+            for letter in media_keywords.config.imdb_mpaa.MPAA_RATING_LETTER_CHOICES)))
 
 
 def _load_imdbinfo_module():
@@ -38,10 +38,10 @@ def normalize_imdb_title_id(imdb_id):
     lowered_imdb_id = trimmed_imdb_id.lower()
 
     if lowered_imdb_id.startswith(
-            movie_keywords.config.imdb_mpaa.IMDB_TITLE_ID_PREFIX):
+            media_keywords.config.imdb_mpaa.IMDB_TITLE_ID_PREFIX):
 
         title_digits = lowered_imdb_id[
-            len(movie_keywords.config.imdb_mpaa.IMDB_TITLE_ID_PREFIX):]
+            len(media_keywords.config.imdb_mpaa.IMDB_TITLE_ID_PREFIX):]
     else:
         title_digits = lowered_imdb_id
 
@@ -51,7 +51,7 @@ def normalize_imdb_title_id(imdb_id):
                 imdb_id=imdb_id))
 
     normalized_imdb_title_id = \
-        movie_keywords.config.imdb_mpaa.IMDB_TITLE_ID_PREFIX + title_digits
+        media_keywords.config.imdb_mpaa.IMDB_TITLE_ID_PREFIX + title_digits
 
     return normalized_imdb_title_id
 
@@ -71,7 +71,7 @@ def _build_mpaa_explanation_from_rating_letter(rating_letter):
     """Return a minimal Rated… explanation when IMDb only exposes the letter."""
 
     return "{prefix}{rating_letter}".format(
-        prefix=movie_keywords.config.imdb_mpaa.MPAA_RATED_PREFIX,
+        prefix=media_keywords.config.imdb_mpaa.MPAA_RATED_PREFIX,
         rating_letter=rating_letter)
 
 
@@ -92,9 +92,9 @@ def _resolve_mpaa_fields_from_imdb_movie(imdb_movie, imdb_title_id):
                     mpaa_explanation=mpaa_explanation))
 
         return {
-            movie_keywords.config.keywords_llm.RESPONSE_KEY_MPAA_RATING: (
+            media_keywords.config.keywords_llm.RESPONSE_KEY_MPAA_RATING: (
                 rating_letter),
-            movie_keywords.config.keywords_llm.RESPONSE_KEY_MPAA_EXPLANATION: (
+            media_keywords.config.keywords_llm.RESPONSE_KEY_MPAA_EXPLANATION: (
                 mpaa_explanation),
         }
 
@@ -123,9 +123,9 @@ def _resolve_mpaa_fields_from_imdb_movie(imdb_movie, imdb_title_id):
     mpaa_explanation = _build_mpaa_explanation_from_rating_letter(rating_letter)
 
     return {
-        movie_keywords.config.keywords_llm.RESPONSE_KEY_MPAA_RATING: (
+        media_keywords.config.keywords_llm.RESPONSE_KEY_MPAA_RATING: (
             rating_letter),
-        movie_keywords.config.keywords_llm.RESPONSE_KEY_MPAA_EXPLANATION: (
+        media_keywords.config.keywords_llm.RESPONSE_KEY_MPAA_EXPLANATION: (
             mpaa_explanation),
     }
 
