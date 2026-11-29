@@ -6,35 +6,42 @@ import media_keywords.entrypoint.profanity
 
 @mock.patch("media_keywords.entrypoint.profanity.sys.stdout.flush")
 @mock.patch("media_keywords.entrypoint.profanity.sys.stdout", new_callable=io.StringIO)
-@mock.patch("media_keywords.subtitle_profanity.format_profanity_cue_records_jsonl")
+@mock.patch("media_keywords.subtitle_profanity.format_profanity_report_json")
+@mock.patch("media_keywords.subtitle_profanity.build_profanity_report")
 @mock.patch("media_keywords.subtitle_profanity.scan_profanity_from_cue_records")
 @mock.patch("media_keywords.srt_cue.load_srt_cue_records_from_filepath")
-def test_profanity_main_writes_jsonl_to_stdout(
+def test_profanity_main_writes_json_report_to_stdout(
         mock_load_srt_cue_records_from_filepath,
         mock_scan_profanity_from_cue_records,
-        mock_format_profanity_cue_records_jsonl,
+        mock_build_profanity_report,
+        mock_format_profanity_report_json,
         mock_stdout,
         mock_stdout_flush):
-    """profanity subcommand writes JSON Lines profanity cues to stdout by default."""
+    """profanity subcommand writes one JSON report to stdout by default."""
 
     cue_records = [{"text": "What the damn hell."}]
+    word_counts_by_profanity_word = {
+        "damn": 1,
+        "hell": 1,
+    }
     profanity_cue_records = [{
         "cue_number": 1,
         "start_seconds": 1.0,
         "stop_seconds": 2.0,
         "words": ["damn", "hell"],
     }]
+    profanity_report = {
+        "instances": profanity_cue_records,
+        "overview": {"profanity_tallies": word_counts_by_profanity_word},
+    }
     mock_load_srt_cue_records_from_filepath.return_value = cue_records
     mock_scan_profanity_from_cue_records.return_value = (
-        {
-            "damn": 1,
-            "hell": 1,
-        },
+        word_counts_by_profanity_word,
         profanity_cue_records,
     )
-    mock_format_profanity_cue_records_jsonl.return_value = (
-        '{"cue_number": 1, "start_seconds": 1.0, "stop_seconds": 2.0, '
-        '"words": ["damn", "hell"]}\n')
+    mock_build_profanity_report.return_value = profanity_report
+    mock_format_profanity_report_json.return_value = (
+        '{"instances": [], "overview": {}}\n')
 
     exit_code = media_keywords.entrypoint.profanity.main([
         "/path/to/scrubbed.srt",
@@ -46,39 +53,55 @@ def test_profanity_main_writes_jsonl_to_stdout(
     mock_scan_profanity_from_cue_records.assert_called_once_with(
         cue_records,
         show_progress=True)
-    mock_format_profanity_cue_records_jsonl.assert_called_once_with(
-        profanity_cue_records)
-    assert mock_stdout.getvalue() == (
-        '{"cue_number": 1, "start_seconds": 1.0, "stop_seconds": 2.0, '
-        '"words": ["damn", "hell"]}\n')
+    mock_build_profanity_report.assert_called_once_with(
+        word_counts_by_profanity_word,
+        profanity_cue_records,
+        cue_records)
+    mock_format_profanity_report_json.assert_called_once_with(
+        profanity_report)
+    assert mock_stdout.getvalue() == '{"instances": [], "overview": {}}\n'
     mock_stdout_flush.assert_called_once()
 
 
 @mock.patch("media_keywords.entrypoint.profanity.sys.stdout.flush")
 @mock.patch("media_keywords.entrypoint.profanity.sys.stdout", new_callable=io.StringIO)
-@mock.patch("media_keywords.subtitle_profanity.format_profanity_cue_records_jsonl")
+@mock.patch("media_keywords.subtitle_profanity.format_profanity_report_json")
+@mock.patch("media_keywords.subtitle_profanity.build_profanity_report")
 @mock.patch("media_keywords.subtitle_profanity.scan_profanity_from_cue_records")
 @mock.patch("media_keywords.srt_cue.load_srt_cue_records_from_filepath")
-def test_profanity_main_writes_empty_stdout_when_no_profanity_found(
+def test_profanity_main_writes_report_when_no_profanity_found(
         mock_load_srt_cue_records_from_filepath,
         mock_scan_profanity_from_cue_records,
-        mock_format_profanity_cue_records_jsonl,
+        mock_build_profanity_report,
+        mock_format_profanity_report_json,
         mock_stdout,
         mock_stdout_flush):
-    """profanity subcommand writes empty stdout when no profanity is found."""
+    """profanity subcommand still writes a full JSON report when no profanity is found."""
 
     cue_records = [{"text": "Hello there."}]
+    profanity_report = {
+        "instances": [],
+        "overview": {"profanity_tallies": {}},
+    }
     mock_load_srt_cue_records_from_filepath.return_value = cue_records
     mock_scan_profanity_from_cue_records.return_value = ({}, [])
-    mock_format_profanity_cue_records_jsonl.return_value = ""
+    mock_build_profanity_report.return_value = profanity_report
+    mock_format_profanity_report_json.return_value = (
+        '{"instances": [], "overview": {"profanity_tallies": {}}}\n')
 
     exit_code = media_keywords.entrypoint.profanity.main([
         "/path/to/scrubbed.srt",
     ])
 
     assert exit_code == 0
-    mock_format_profanity_cue_records_jsonl.assert_called_once_with([])
-    assert mock_stdout.getvalue() == ""
+    mock_build_profanity_report.assert_called_once_with(
+        {},
+        [],
+        cue_records)
+    mock_format_profanity_report_json.assert_called_once_with(
+        profanity_report)
+    assert mock_stdout.getvalue() == (
+        '{"instances": [], "overview": {"profanity_tallies": {}}}\n')
     mock_stdout_flush.assert_called_once()
 
 

@@ -50,12 +50,12 @@ def run_profanity(arguments):
     # Load cues, then scan once with a stderr tqdm bar for word totals and hits.
     cue_records = media_keywords.srt_cue.load_srt_cue_records_from_filepath(
         arguments.srt_filepath)
-    _, profanity_cue_records = \
+    word_counts_by_profanity_word, profanity_cue_records = \
         media_keywords.subtitle_profanity.scan_profanity_from_cue_records(
             cue_records,
             show_progress=True)
 
-    # Table mode lists each profane cue by offset; default stdout is JSON Lines.
+    # Table mode lists each profane cue by offset; default stdout is one JSON report.
     if arguments.table:
         table_text = media_keywords.subtitle_profanity.format_profanity_cue_records_table(
             profanity_cue_records)
@@ -65,9 +65,13 @@ def run_profanity(arguments):
 
         return 0
 
-    jsonl_text = media_keywords.subtitle_profanity.format_profanity_cue_records_jsonl(
-        profanity_cue_records)
-    sys.stdout.write(jsonl_text)
+    profanity_report = media_keywords.subtitle_profanity.build_profanity_report(
+        word_counts_by_profanity_word,
+        profanity_cue_records,
+        cue_records)
+    report_json_text = media_keywords.subtitle_profanity.format_profanity_report_json(
+        profanity_report)
+    sys.stdout.write(report_json_text)
     sys.stdout.flush()
 
     return 0

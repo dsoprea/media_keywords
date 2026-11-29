@@ -149,6 +149,130 @@ def build_profanity_cue_records_from_cue_records(cue_records, show_progress=Fals
     return profanity_cue_records
 
 
+def build_subtitle_span_statistics_from_cue_records(cue_records):
+    """Return cue count, token count, and subtitle timeline span in seconds."""
+
+    # Accumulate word tokens and the earliest start / latest stop across cues.
+    total_cue_count = len(cue_records)
+    total_word_count = 0
+    earliest_start_second = None
+    latest_stop_second = None
+
+    for cue_record in cue_records:
+        cue_tokens = _tokenize_text(cue_record["text"])
+        total_word_count = total_word_count + len(cue_tokens)
+        start_second = cue_record["start_second_absolute"]
+        stop_second = cue_record["stop_second_absolute"]
+
+        if earliest_start_second is None or start_second < earliest_start_second:
+            earliest_start_second = start_second
+
+        if latest_stop_second is None or stop_second > latest_stop_second:
+            latest_stop_second = stop_second
+
+    if earliest_start_second is None or latest_stop_second is None:
+        total_subtitle_duration_seconds = 0.0
+    else:
+        total_subtitle_duration_seconds = latest_stop_second - earliest_start_second
+
+    return {
+        "total_cue_count": total_cue_count,
+        "total_subtitle_duration_seconds": total_subtitle_duration_seconds,
+        "total_word_count": total_word_count,
+    }
+
+
+def build_profanity_overview(
+        cue_records,
+        word_counts_by_profanity_word,
+        profanity_cue_records):
+    """Return overview statistics for profanity ranking from scan results."""
+
+    # Base subtitle span and dialogue volume from the full cue list.
+    span_statistics = \
+        build_subtitle_span_statistics_from_cue_records(cue_records)
+    total_word_count = span_statistics["total_word_count"]
+    total_subtitle_duration_seconds = span_statistics["total_subtitle_duration_seconds"]
+    profanity_tallies = dict(word_counts_by_profanity_word)
+    profanity_cue_count = len(profanity_cue_records)
+    total_profanity_hit_count = 0
+
+    for hit_count in profanity_tallies.values():
+        total_profanity_hit_count = total_profanity_hit_count + hit_count
+
+    unique_profanity_word_count = len(profanity_tallies)
+
+    # Density metrics for family-friendliness ranking; avoid division by zero.
+    if total_word_count > 0:
+        profanity_hits_per_thousand_words = \
+            1000.0 * total_profanity_hit_count / total_word_count
+    else:
+        profanity_hits_per_thousand_words = 0.0
+
+    if total_subtitle_duration_seconds > 0.0:
+        profanity_hits_per_minute = \
+            total_profanity_hit_count / (total_subtitle_duration_seconds / 60.0)
+    else:
+        profanity_hits_per_minute = 0.0
+
+    overview = {
+        "profanity_cue_count": profanity_cue_count,
+        "profanity_hits_per_minute": profanity_hits_per_minute,
+        "profanity_hits_per_thousand_words": profanity_hits_per_thousand_words,
+        "profanity_tallies": profanity_tallies,
+        "total_cue_count": span_statistics["total_cue_count"],
+        "total_profanity_hit_count": total_profanity_hit_count,
+        "total_subtitle_duration_seconds": total_subtitle_duration_seconds,
+        "total_word_count": total_word_count,
+        "unique_profanity_word_count": unique_profanity_word_count,
+    }
+
+    # First and last profanity timestamps support content-review context.
+    if profanity_cue_count > 0:
+        profanity_start_seconds = [
+            profanity_cue_record["start_seconds"]
+            for profanity_cue_record in profanity_cue_records]
+        overview["first_profanity_start_seconds"] = min(profanity_start_seconds)
+        overview["last_profanity_start_seconds"] = max(profanity_start_seconds)
+    else:
+        overview["first_profanity_start_seconds"] = None
+        overview["last_profanity_start_seconds"] = None
+
+    return overview
+
+
+def build_profanity_report(
+        word_counts_by_profanity_word,
+        profanity_cue_records,
+        cue_records):
+    """Return a profanity report dict with overview and sorted instance rows."""
+
+    overview = build_profanity_overview(
+        cue_records,
+        word_counts_by_profanity_word,
+        profanity_cue_records)
+    sorted_profanity_cue_records = sorted(
+        profanity_cue_records,
+        key=lambda profanity_cue_record: profanity_cue_record["start_seconds"])
+
+    return {
+        "instances": sorted_profanity_cue_records,
+        "overview": overview,
+    }
+
+
+def format_profanity_report_json(profanity_report):
+    """Return pretty-printed JSON text for one profanity report dict."""
+
+    json_text = json.dumps(
+        profanity_report,
+        ensure_ascii=False,
+        indent=2,
+        sort_keys=True)
+
+    return json_text + "\n"
+
+
 def format_offset_label(offset_seconds):
     """Return HH:MM:SS.mmm label for one playback offset in seconds."""
 
@@ -193,17 +317,3 @@ def format_profanity_cue_records_table(profanity_cue_records):
             "Stop",
             "Words",
         ])
-
-
-def format_profanity_cue_records_jsonl(profanity_cue_records):
-    """Return JSON Lines text for profanity cue records."""
-
-    output_lines = []
-
-    for profanity_cue_record in profanity_cue_records:
-        output_lines.append(json.dumps(profanity_cue_record, ensure_ascii=False))
-
-    if len(output_lines) == 0:
-        return ""
-
-    return "\n".join(output_lines) + "\n"

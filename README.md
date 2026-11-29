@@ -34,7 +34,7 @@ media_keywords keywords SRT_FILEPATH [--imdb-id IMDB_ID] [--model MODEL_NAME]
 media_keywords profanity SRT_FILEPATH [--table]
 ```
 
-**Profanity** scans a scrubbed SubRip file with better-profanity (no Gemini key). Default stdout is JSON Lines (`profanity.jsonl` shape: one object per profane cue); **`--table`** prints profane cues as a human-readable table.
+**Profanity** scans a scrubbed SubRip file with better-profanity (no Gemini key). Default stdout is one pretty-printed JSON report with **`overview`** (aggregate tallies and density metrics) and **`instances`** (profane cues); **`--table`** prints profane cues as a human-readable table.
 
 By default Gemini uses **`gemini-3.8-flash`**. Pass **`--model MODEL_NAME`** to call a different model for the resolved LLM provider.
 
