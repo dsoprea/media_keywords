@@ -14,7 +14,6 @@ usage_help() {
   echo ""
   echo "Keywords: requires GEMINI_API_SECRET; runs movie_keywords keywords SRT_FILEPATH …"
   echo "Profanity: runs movie_keywords profanity SRT_FILEPATH …"
-  echo "  --output-path HOST_DIR bind-mounts the directory for profanity.jsonl output."
   echo ""
   echo "Build the image with: ${SCRIPT_DIRECTORY_PATH}/build.sh"
   echo "Bind-mounts SRT_FILEPATH read-only at the same absolute path inside the container."
@@ -65,30 +64,7 @@ if [[ "$SUBCOMMAND" == "keywords" ]]; then
   fi
 fi
 
-CONTAINER_FLAGS=()
-
-if [[ "$SUBCOMMAND" == "profanity" ]]; then
-  while [[ $# -gt 0 ]]; do
-    case "$1" in
-      --output-path)
-        if [[ $# -lt 2 ]]; then
-          die "--output-path requires a value"
-        fi
-        mkdir -p "$2"
-        OUTPUT_DIRECTORY_PATH="$(readlink -f "$2")"
-        shift 2
-        DOCKER_ARGUMENTS+=(-v "${OUTPUT_DIRECTORY_PATH}:${OUTPUT_DIRECTORY_PATH}")
-        CONTAINER_FLAGS+=(--output-path "${OUTPUT_DIRECTORY_PATH}")
-        ;;
-      *)
-        CONTAINER_FLAGS+=("$1")
-        shift
-        ;;
-    esac
-  done
-else
-  CONTAINER_FLAGS=("$@")
-fi
+CONTAINER_FLAGS=("$@")
 
 if ! docker run --rm \
   "${DOCKER_ARGUMENTS[@]}" \
@@ -97,8 +73,4 @@ if ! docker run --rm \
   "$SRT_FILEPATH" \
   "${CONTAINER_FLAGS[@]}"; then
   die "docker run failed image_tag=${IMAGE_TAG}"
-fi
-
-if [[ "$SUBCOMMAND" == "profanity" ]] && [[ -n "${OUTPUT_DIRECTORY_PATH:-}" ]]; then
-  echo "wrote ${OUTPUT_DIRECTORY_PATH}/profanity.jsonl" >&2
 fi

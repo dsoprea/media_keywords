@@ -1,6 +1,4 @@
 import io
-import json
-import os
 from unittest import mock
 
 import movie_keywords.entrypoint.profanity
@@ -8,29 +6,35 @@ import movie_keywords.entrypoint.profanity
 
 @mock.patch("movie_keywords.entrypoint.profanity.sys.stdout.flush")
 @mock.patch("movie_keywords.entrypoint.profanity.sys.stdout", new_callable=io.StringIO)
+@mock.patch("movie_keywords.subtitle_profanity.format_profanity_cue_records_jsonl")
 @mock.patch("movie_keywords.subtitle_profanity.scan_profanity_from_cue_records")
 @mock.patch("movie_keywords.srt_cue.load_srt_cue_records_from_filepath")
-def test_profanity_main_writes_word_counts_json_to_stdout(
+def test_profanity_main_writes_jsonl_to_stdout(
         mock_load_srt_cue_records_from_filepath,
         mock_scan_profanity_from_cue_records,
+        mock_format_profanity_cue_records_jsonl,
         mock_stdout,
         mock_stdout_flush):
-    """profanity subcommand writes word count JSON to stdout."""
+    """profanity subcommand writes JSON Lines profanity cues to stdout by default."""
 
     cue_records = [{"text": "What the damn hell."}]
+    profanity_cue_records = [{
+        "cue_number": 1,
+        "start_seconds": 1.0,
+        "stop_seconds": 2.0,
+        "words": ["damn", "hell"],
+    }]
     mock_load_srt_cue_records_from_filepath.return_value = cue_records
     mock_scan_profanity_from_cue_records.return_value = (
         {
             "damn": 1,
             "hell": 1,
         },
-        [{
-            "cue_number": 1,
-            "start_seconds": 1.0,
-            "stop_seconds": 2.0,
-            "words": ["damn", "hell"],
-        }],
+        profanity_cue_records,
     )
+    mock_format_profanity_cue_records_jsonl.return_value = (
+        '{"cue_number": 1, "start_seconds": 1.0, "stop_seconds": 2.0, '
+        '"words": ["damn", "hell"]}\n')
 
     exit_code = movie_keywords.entrypoint.profanity.main([
         "/path/to/scrubbed.srt",
@@ -42,11 +46,39 @@ def test_profanity_main_writes_word_counts_json_to_stdout(
     mock_scan_profanity_from_cue_records.assert_called_once_with(
         cue_records,
         show_progress=True)
-    parsed_output = json.loads(mock_stdout.getvalue())
-    assert parsed_output == {
-        "damn": 1,
-        "hell": 1,
-    }
+    mock_format_profanity_cue_records_jsonl.assert_called_once_with(
+        profanity_cue_records)
+    assert mock_stdout.getvalue() == (
+        '{"cue_number": 1, "start_seconds": 1.0, "stop_seconds": 2.0, '
+        '"words": ["damn", "hell"]}\n')
+    mock_stdout_flush.assert_called_once()
+
+
+@mock.patch("movie_keywords.entrypoint.profanity.sys.stdout.flush")
+@mock.patch("movie_keywords.entrypoint.profanity.sys.stdout", new_callable=io.StringIO)
+@mock.patch("movie_keywords.subtitle_profanity.format_profanity_cue_records_jsonl")
+@mock.patch("movie_keywords.subtitle_profanity.scan_profanity_from_cue_records")
+@mock.patch("movie_keywords.srt_cue.load_srt_cue_records_from_filepath")
+def test_profanity_main_writes_empty_stdout_when_no_profanity_found(
+        mock_load_srt_cue_records_from_filepath,
+        mock_scan_profanity_from_cue_records,
+        mock_format_profanity_cue_records_jsonl,
+        mock_stdout,
+        mock_stdout_flush):
+    """profanity subcommand writes empty stdout when no profanity is found."""
+
+    cue_records = [{"text": "Hello there."}]
+    mock_load_srt_cue_records_from_filepath.return_value = cue_records
+    mock_scan_profanity_from_cue_records.return_value = ({}, [])
+    mock_format_profanity_cue_records_jsonl.return_value = ""
+
+    exit_code = movie_keywords.entrypoint.profanity.main([
+        "/path/to/scrubbed.srt",
+    ])
+
+    assert exit_code == 0
+    mock_format_profanity_cue_records_jsonl.assert_called_once_with([])
+    assert mock_stdout.getvalue() == ""
     mock_stdout_flush.assert_called_once()
 
 
@@ -96,77 +128,3 @@ def test_profanity_main_writes_table_when_table_flag_set(
         "---  -------------  -------------  -----\n"
         "1    00:00:01.500   00:00:02.000   damn\n\n")
     mock_stdout_flush.assert_called_once()
-
-
-@mock.patch("movie_keywords.subtitle_profanity.scan_profanity_from_cue_records")
-@mock.patch("movie_keywords.srt_cue.load_srt_cue_records_from_filepath")
-def test_profanity_main_writes_profanity_jsonl_when_output_path_set(
-        mock_load_srt_cue_records_from_filepath,
-        mock_scan_profanity_from_cue_records,
-        tmp_path):
-    """profanity subcommand writes profanity.jsonl when --output-path is set."""
-
-    cue_records = [{"text": "Damn."}]
-    mock_load_srt_cue_records_from_filepath.return_value = cue_records
-    mock_scan_profanity_from_cue_records.return_value = (
-        {"damn": 1},
-        [{
-            "cue_number": 1,
-            "start_seconds": 1.0,
-            "stop_seconds": 2.0,
-            "words": ["damn"],
-        }],
-    )
-
-    output_directory_path = str(tmp_path)
-    profanity_jsonl_filepath = os.path.join(
-        output_directory_path,
-        "profanity.jsonl")
-
-    with mock.patch("movie_keywords.entrypoint.profanity.sys.stdout", new_callable=io.StringIO):
-        exit_code = movie_keywords.entrypoint.profanity.main([
-            "/path/to/scrubbed.srt",
-            "--output-path",
-            output_directory_path,
-        ])
-
-    assert exit_code == 0
-
-    with open(profanity_jsonl_filepath, encoding="utf-8") as handle:
-        profanity_jsonl_text = handle.read()
-
-    assert profanity_jsonl_text == (
-        '{"cue_number": 1, "start_seconds": 1.0, "stop_seconds": 2.0, '
-        '"words": ["damn"]}\n')
-
-
-@mock.patch("movie_keywords.subtitle_profanity.scan_profanity_from_cue_records")
-@mock.patch("movie_keywords.srt_cue.load_srt_cue_records_from_filepath")
-def test_profanity_main_writes_empty_profanity_jsonl_when_no_profanity_found(
-        mock_load_srt_cue_records_from_filepath,
-        mock_scan_profanity_from_cue_records,
-        tmp_path):
-    """profanity subcommand writes an empty profanity.jsonl when no profanity is found."""
-
-    cue_records = [{"text": "Hello there."}]
-    mock_load_srt_cue_records_from_filepath.return_value = cue_records
-    mock_scan_profanity_from_cue_records.return_value = ({}, [])
-
-    output_directory_path = str(tmp_path)
-    profanity_jsonl_filepath = os.path.join(
-        output_directory_path,
-        "profanity.jsonl")
-
-    with mock.patch("movie_keywords.entrypoint.profanity.sys.stdout", new_callable=io.StringIO):
-        exit_code = movie_keywords.entrypoint.profanity.main([
-            "/path/to/scrubbed.srt",
-            "--output-path",
-            output_directory_path,
-        ])
-
-    assert exit_code == 0
-
-    with open(profanity_jsonl_filepath, encoding="utf-8") as handle:
-        profanity_jsonl_text = handle.read()
-
-    assert profanity_jsonl_text == ""

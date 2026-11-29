@@ -5,7 +5,6 @@ import re
 import tabulate
 
 import movie_keywords.cli_progress
-import movie_keywords.config.subtitle_profanity
 
 
 _WORD_TOKEN_PATTERN = re.compile(r"[\w']+")
