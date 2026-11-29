@@ -7,6 +7,7 @@ import better_profanity.utils
 import tabulate
 
 import media_keywords.cli_progress
+import media_keywords.subtitle_profanity_assessment
 
 
 _WORD_TOKEN_PATTERN = re.compile(r"[\w']+")
@@ -254,8 +255,11 @@ def build_profanity_report(
     sorted_profanity_cue_records = sorted(
         profanity_cue_records,
         key=lambda profanity_cue_record: profanity_cue_record["start_seconds"])
+    assessment = media_keywords.subtitle_profanity_assessment.build_profanity_assessment(
+        overview)
 
     return {
+        "assessment": assessment,
         "instances": sorted_profanity_cue_records,
         "overview": overview,
     }

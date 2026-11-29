@@ -369,12 +369,14 @@ def test_build_profanity_report_sorts_instances_by_start_seconds():
     assert profanity_report["instances"][0]["start_seconds"] == 1.0
     assert profanity_report["instances"][1]["start_seconds"] == 10.0
     assert "overview" in profanity_report
+    assert profanity_report["assessment"] == {"profanity": "low-medium"}
 
 
 def test_format_profanity_report_json_writes_pretty_sorted_json_with_trailing_newline():
     """format_profanity_report_json emits one pretty JSON document."""
 
     profanity_report = {
+        "assessment": {"profanity": "low-medium"},
         "instances": [{
             "cue_number": 1,
             "start_seconds": 1.0,
@@ -384,6 +386,7 @@ def test_format_profanity_report_json_writes_pretty_sorted_json_with_trailing_ne
         "overview": {
             "profanity_cue_count": 1,
             "profanity_tallies": {"damn": 1},
+            "total_profanity_hit_count": 1,
             "total_word_count": 2,
         },
     }

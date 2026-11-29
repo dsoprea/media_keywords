@@ -31,6 +31,7 @@ def test_profanity_main_writes_json_report_to_stdout(
         "words": ["damn", "hell"],
     }]
     profanity_report = {
+        "assessment": {"profanity": "low-medium"},
         "instances": profanity_cue_records,
         "overview": {"profanity_tallies": word_counts_by_profanity_word},
     }
@@ -80,6 +81,7 @@ def test_profanity_main_writes_report_when_no_profanity_found(
 
     cue_records = [{"text": "Hello there."}]
     profanity_report = {
+        "assessment": {"profanity": "low"},
         "instances": [],
         "overview": {"profanity_tallies": {}},
     }
