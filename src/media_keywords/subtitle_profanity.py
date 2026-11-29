@@ -265,6 +265,21 @@ def build_profanity_report(
     }
 
 
+def build_profanity_record_from_cue_records(cue_records, show_progress=False):
+    """Scan cues and return one profanity report dict (same shape as profanity stdout)."""
+
+    word_counts_by_profanity_word, profanity_cue_records = \
+        scan_profanity_from_cue_records(
+            cue_records,
+            show_progress=show_progress)
+    profanity_report = build_profanity_report(
+        word_counts_by_profanity_word,
+        profanity_cue_records,
+        cue_records)
+
+    return profanity_report
+
+
 def format_profanity_report_json(profanity_report):
     """Return pretty-printed JSON text for one profanity report dict."""
 

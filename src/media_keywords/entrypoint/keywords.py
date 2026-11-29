@@ -45,16 +45,8 @@ def register_keywords_subcommand(subparsers):
     return keywords_parser
 
 
-def run_keywords(arguments):
-    """Extract LLM keyword metadata from one scrubbed SubRip file."""
-
-    # Load cues and build the contiguous dialogue body for the LLM attachment.
-    sys.stderr.write(
-        "loading SubRip cues from {srt_filepath}...\n".format(
-            srt_filepath=arguments.srt_filepath))
-    sys.stderr.flush()
-    cue_records = media_keywords.srt_cue.load_srt_cue_records_from_filepath(
-        arguments.srt_filepath)
+def build_keywords_record_from_cue_records(cue_records, imdb_id=None, model=None):
+    """Call Gemini for tags and themes from parsed cue records; return keywords JSON dict."""
 
     sys.stderr.write("building contiguous dialogue text...\n")
     sys.stderr.flush()
@@ -68,7 +60,7 @@ def run_keywords(arguments):
     provider_name = media_keywords.keywords_llm.resolve_llm_provider_name()
     model_name = media_keywords.keywords_llm.resolve_llm_model_name(
         provider_name,
-        arguments.model)
+        model)
 
     if provider_name != media_keywords.config.keywords_llm.LLM_PROVIDER_GEMINI:
         raise ValueError(
@@ -138,21 +130,37 @@ def run_keywords(arguments):
     except KeyError:
         pass
 
-    # Record the exact Gemini instruction text used for this run.
     response_record[
         media_keywords.config.keywords_llm.RESPONSE_KEY_PROMPT] = \
         media_keywords.config.keywords_llm.KEYWORDS_LLM_PROMPT
 
-    # Official MPAA fields come only from IMDb when --imdb-id is supplied.
-    if arguments.imdb_id is not None:
+    if imdb_id is not None:
         sys.stderr.write(
             "loading official MPAA fields from IMDb id {imdb_id}...\n".format(
-                imdb_id=arguments.imdb_id))
+                imdb_id=imdb_id))
         sys.stderr.flush()
         mpaa_record = \
             media_keywords.imdb_mpaa.load_official_mpaa_record_from_imdb_id(
-                arguments.imdb_id)
+                imdb_id)
         response_record.update(mpaa_record)
+
+    return response_record
+
+
+def run_keywords(arguments):
+    """Extract LLM keyword metadata from one scrubbed SubRip file."""
+
+    sys.stderr.write(
+        "loading SubRip cues from {srt_filepath}...\n".format(
+            srt_filepath=arguments.srt_filepath))
+    sys.stderr.flush()
+    cue_records = media_keywords.srt_cue.load_srt_cue_records_from_filepath(
+        arguments.srt_filepath)
+
+    response_record = build_keywords_record_from_cue_records(
+        cue_records,
+        imdb_id=arguments.imdb_id,
+        model=arguments.model)
 
     sys.stderr.write("writing media_keywords JSON to stdout...\n")
     sys.stderr.flush()
