@@ -6,7 +6,7 @@ Extract LLM-backed movie tags, themes, and Common Sense Media-style content note
 
 ```bash
 cd movie_keywords
-pip install -e ".[dev]"
+pip install -e ".[dev,profanity]"
 ```
 
 Python **3.11+**.
@@ -24,13 +24,18 @@ export GEMINI_API_SECRET=your_key_here
 export GEMINI_API_SECRET=your_key_here
 ./script/run.sh /path/to/scrubbed.srt
 ./script/run.sh /path/to/scrubbed.srt --imdb-id tt2140479
+./script/run.sh profanity /path/to/scrubbed.srt
+./script/run.sh profanity /path/to/scrubbed.srt --output-path ./profanity_output
 ```
 
 ## Usage
 
 ```bash
 movie_keywords keywords SRT_FILEPATH [--imdb-id IMDB_ID] [--model MODEL_NAME]
+movie_keywords profanity SRT_FILEPATH [--table] [--output-path OUTPUT_DIRECTORY_PATH]
 ```
+
+**Profanity** scans a scrubbed SubRip file with better-profanity (no Gemini key). Default stdout is JSON word counts; **`--table`** prints profane cues; **`--output-path`** writes `profanity.jsonl`.
 
 By default Gemini uses **`gemini-3.8-flash`**. Pass **`--model MODEL_NAME`** to call a different model for the resolved LLM provider.
 

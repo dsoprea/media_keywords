@@ -11,11 +11,17 @@ requires-python = ">=3.11"
 dependencies = [
     "google-genai>=1.0",
     "imdbinfo>=0.16",
+    "tabulate>=0.9",
+    "tqdm>=4.66",
 ]
 
 [project.optional-dependencies]
+profanity = [
+    "better-profanity>=0.7",
+]
 dev = [
     "pytest>=8.0",
+    "better-profanity>=0.7",
 ]
 
 [project.scripts]

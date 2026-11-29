@@ -12,6 +12,6 @@ COPY src /build/src
 
 WORKDIR /build
 
-RUN pip install --no-cache-dir -e .
+RUN pip install --no-cache-dir -e ".[profanity]"
 
 ENTRYPOINT ["movie_keywords"]
