@@ -2,6 +2,8 @@ import functools
 import json
 import re
 
+import better_profanity
+import better_profanity.utils
 import tabulate
 
 import media_keywords.cli_progress
@@ -13,13 +15,6 @@ _WORD_TOKEN_PATTERN = re.compile(r"[\w']+")
 def _load_profanity_checker():
     """Return a Profanity checker with the default wordlist loaded."""
 
-    try:
-        import better_profanity
-    except ImportError as error:
-        raise ImportError(
-            "better-profanity is required for profanity; "
-            "install with pip install -e \".[profanity]\"") from error
-
     profanity_checker = better_profanity.Profanity()
     profanity_checker.load_censor_words()
 
@@ -28,8 +23,6 @@ def _load_profanity_checker():
 
 def _load_canonical_profanity_words(profanity_checker):
     """Return canonical profanity words from the checker default wordlist file."""
-
-    import better_profanity.utils
 
     canonical_words = list(
         better_profanity.utils.read_wordlist(

@@ -20,7 +20,7 @@ export_editable_project_requirements() {
   fi
 
   "${temporary_directory_path}/bin/python" -m pip install -q pip setuptools wheel
-  "${temporary_directory_path}/bin/python" -m pip install -q -e ".[profanity]"
+  "${temporary_directory_path}/bin/python" -m pip install -q -e .
   "${temporary_directory_path}/bin/pip" freeze --exclude-editable > "${requirements_filepath}"
   rm -rf "${temporary_directory_path}"
 }

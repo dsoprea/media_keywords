@@ -6,7 +6,7 @@ Extract LLM-backed movie tags, themes, and Common Sense Media-style content note
 
 ```bash
 cd media_keywords
-pip install -e ".[dev,profanity]"
+pip install -e ".[dev]"
 ```
 
 Python **3.11+**.
