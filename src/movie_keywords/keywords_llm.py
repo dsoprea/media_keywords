@@ -42,6 +42,24 @@ def resolve_llm_provider_name():
             env_name=movie_keywords.config.keywords_llm.GEMINI_API_SECRET_ENV_NAME))
 
 
+def resolve_llm_model_name(provider_name, model_name_override=None):
+    """Return the model name for provider_name, honoring an optional override."""
+
+    if model_name_override is not None and model_name_override != "":
+        return model_name_override
+
+    try:
+        default_model_name = \
+            movie_keywords.config.keywords_llm.DEFAULT_MODEL_NAME_BY_LLM_PROVIDER[
+                provider_name]
+    except KeyError:
+        raise ValueError(
+            "no default model configured for LLM provider {provider_name!r}".format(
+                provider_name=provider_name))
+
+    return default_model_name
+
+
 def create_gemini_client():
     """Return a google.genai Client authenticated with GEMINI_API_SECRET."""
 
@@ -113,11 +131,12 @@ def upload_gemini_file(client, filepath):
 def generate_gemini_keywords_response_text(
         client,
         uploaded_dialogue_file,
-        uploaded_tags_vocabulary_file):
+        uploaded_tags_vocabulary_file,
+        model_name):
     """Call Gemini generate_content with prompt, dialogue, and tags vocabulary."""
 
     generate_content_response = client.models.generate_content(
-        model=movie_keywords.config.keywords_llm.GEMINI_MODEL_NAME,
+        model=model_name,
         contents=[
             movie_keywords.config.keywords_llm.KEYWORDS_LLM_PROMPT,
             uploaded_dialogue_file,
@@ -281,10 +300,15 @@ def parse_keywords_llm_response_text(response_text):
     }
 
 
-def extract_keywords_llm_from_document_text(document_text):
+def extract_keywords_llm_from_document_text(
+        document_text,
+        model_name_override=None):
     """Return tags/themes/content JSON for contiguous subtitle text."""
 
     provider_name = resolve_llm_provider_name()
+    model_name = resolve_llm_model_name(
+        provider_name,
+        model_name_override)
 
     if provider_name != movie_keywords.config.keywords_llm.LLM_PROVIDER_GEMINI:
         raise ValueError(
@@ -306,7 +330,8 @@ def extract_keywords_llm_from_document_text(document_text):
         response_text = generate_gemini_keywords_response_text(
             client,
             uploaded_dialogue_file,
-            uploaded_tags_vocabulary_file)
+            uploaded_tags_vocabulary_file,
+            model_name)
         response_record = parse_keywords_llm_response_text(response_text)
 
         return response_record

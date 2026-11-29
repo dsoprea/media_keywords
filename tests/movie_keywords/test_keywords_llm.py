@@ -44,6 +44,41 @@ def test_resolve_llm_provider_name_raises_when_secret_empty(monkeypatch):
         movie_keywords.keywords_llm.resolve_llm_provider_name()
 
 
+def test_resolve_llm_model_name_returns_provider_default():
+    """resolve_llm_model_name uses DEFAULT_MODEL_NAME_BY_LLM_PROVIDER when no override."""
+
+    model_name = movie_keywords.keywords_llm.resolve_llm_model_name(
+        movie_keywords.config.keywords_llm.LLM_PROVIDER_GEMINI,
+        None)
+
+    assert \
+        model_name == \
+        movie_keywords.config.keywords_llm.DEFAULT_MODEL_NAME_BY_LLM_PROVIDER[
+            movie_keywords.config.keywords_llm.LLM_PROVIDER_GEMINI], \
+        "gemini provider should use DEFAULT_MODEL_NAME_BY_LLM_PROVIDER"
+
+
+def test_resolve_llm_model_name_honors_override():
+    """resolve_llm_model_name returns the override when one is supplied."""
+
+    model_name = movie_keywords.keywords_llm.resolve_llm_model_name(
+        movie_keywords.config.keywords_llm.LLM_PROVIDER_GEMINI,
+        "gemini-2.0-flash")
+
+    assert \
+        model_name == "gemini-2.0-flash", \
+        "model_name_override should replace the provider default"
+
+
+def test_resolve_llm_model_name_raises_for_unknown_provider():
+    """resolve_llm_model_name fails when no default exists for the provider."""
+
+    with pytest.raises(ValueError, match="no default model configured"):
+        movie_keywords.keywords_llm.resolve_llm_model_name(
+            "unknown_provider",
+            None)
+
+
 def test_resolve_tags_vocabulary_filepath_finds_asset_tags_txt():
     """resolve_tags_vocabulary_filepath returns the project asset/tags.txt."""
 
@@ -261,7 +296,8 @@ def test_extract_keywords_llm_from_document_text_uses_gemini_file_upload(
     generate_content_kwargs = mock_models.generate_content.call_args.kwargs
     assert \
         generate_content_kwargs["model"] == \
-        movie_keywords.config.keywords_llm.GEMINI_MODEL_NAME, \
+        movie_keywords.config.keywords_llm.DEFAULT_MODEL_NAME_BY_LLM_PROVIDER[
+            movie_keywords.config.keywords_llm.LLM_PROVIDER_GEMINI], \
         "generate_content should use the configured Gemini model"
     assert \
         generate_content_kwargs["contents"][0] == \

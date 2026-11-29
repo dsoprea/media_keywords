@@ -1,9 +1,16 @@
 """Constants for LLM-backed movie keyword extraction from subtitle dialogue."""
 
-GEMINI_API_SECRET_ENV_NAME = "GEMINI_API_SECRET"
-GEMINI_MODEL_NAME = "gemini-3.8-flash"
+# LLM providers and default models
 LLM_PROVIDER_GEMINI = "gemini"
+GEMINI_API_SECRET_ENV_NAME = "GEMINI_API_SECRET"
+DEFAULT_MODEL_NAME_BY_LLM_PROVIDER = {
+    LLM_PROVIDER_GEMINI: "gemini-3.8-flash",
+}
+
+# Project assets
 TAGS_VOCABULARY_RELATIVE_FILEPATH = "asset/tags.txt"
+
+# Common Sense Media-style content rating contract
 CONTENT_SEVERITY_ORDINAL_WORDS = (
     "low",
     "low-medium",
@@ -12,15 +19,6 @@ CONTENT_SEVERITY_ORDINAL_WORDS = (
     "high",
 )
 CONTENT_SEVERITY_MINIMUM = "medium"
-
-RESPONSE_KEY_TAGS = "tags"
-RESPONSE_KEY_THEMES = "themes"
-RESPONSE_KEY_CONTENT_NEGATIVE = "content_negative"
-RESPONSE_KEY_CONTENT_POSITIVE = "content_positive"
-RESPONSE_KEY_PROMPT = "prompt"
-RESPONSE_KEY_MPAA_RATING = "mpaa_rating"
-RESPONSE_KEY_MPAA_EXPLANATION = "mpaa_explanation"
-
 CONTENT_ITEM_KEY_CATEGORY = "category"
 CONTENT_ITEM_KEY_RATING = "rating"
 CONTENT_ITEM_KEY_DESCRIPTION = "description"
@@ -30,6 +28,14 @@ CONTENT_ITEM_REQUIRED_KEYS = (
     CONTENT_ITEM_KEY_DESCRIPTION,
 )
 
+# JSON response keys (stdout contract)
+RESPONSE_KEY_TAGS = "tags"
+RESPONSE_KEY_THEMES = "themes"
+RESPONSE_KEY_CONTENT_NEGATIVE = "content_negative"
+RESPONSE_KEY_CONTENT_POSITIVE = "content_positive"
+RESPONSE_KEY_PROMPT = "prompt"
+RESPONSE_KEY_MPAA_RATING = "mpaa_rating"
+RESPONSE_KEY_MPAA_EXPLANATION = "mpaa_explanation"
 REQUIRED_RESPONSE_KEYS = (
     RESPONSE_KEY_TAGS,
     RESPONSE_KEY_THEMES,

@@ -30,6 +30,16 @@ def build_argument_parser():
         help=(
             "IMDb title ID (tt… or digits); when set, load official "
             "mpaa_rating and mpaa_explanation from IMDb"))
+    gemini_default_model_name = \
+        movie_keywords.config.keywords_llm.DEFAULT_MODEL_NAME_BY_LLM_PROVIDER[
+            movie_keywords.config.keywords_llm.LLM_PROVIDER_GEMINI]
+    parser.add_argument(
+        "--model",
+        metavar="MODEL_NAME",
+        help=(
+            "Override the default model for the resolved LLM provider "
+            "(Gemini default: {gemini_default_model_name})".format(
+                gemini_default_model_name=gemini_default_model_name)))
 
     return parser
 
@@ -61,6 +71,9 @@ def main(argv=None):
     sys.stderr.write("resolving LLM provider...\n")
     sys.stderr.flush()
     provider_name = movie_keywords.keywords_llm.resolve_llm_provider_name()
+    model_name = movie_keywords.keywords_llm.resolve_llm_model_name(
+        provider_name,
+        arguments.model)
 
     if provider_name != movie_keywords.config.keywords_llm.LLM_PROVIDER_GEMINI:
         raise ValueError(
@@ -99,13 +112,14 @@ def main(argv=None):
 
         sys.stderr.write(
             "generating keywords with Gemini model {model_name}...\n".format(
-                model_name=movie_keywords.config.keywords_llm.GEMINI_MODEL_NAME))
+                model_name=model_name))
         sys.stderr.flush()
         response_text = \
             movie_keywords.keywords_llm.generate_gemini_keywords_response_text(
                 client,
                 uploaded_dialogue_file,
-                uploaded_tags_vocabulary_file)
+                uploaded_tags_vocabulary_file,
+                model_name)
 
         sys.stderr.write("parsing LLM JSON response...\n")
         sys.stderr.flush()

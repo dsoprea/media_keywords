@@ -29,8 +29,10 @@ export GEMINI_API_SECRET=your_key_here
 ## Usage
 
 ```bash
-movie_keywords SRT_FILEPATH [--imdb-id IMDB_ID]
+movie_keywords SRT_FILEPATH [--imdb-id IMDB_ID] [--model MODEL_NAME]
 ```
+
+By default Gemini uses **`gemini-3.8-flash`**. Pass **`--model MODEL_NAME`** to call a different model for the resolved LLM provider.
 
 `SRT_FILEPATH` must be a scrubbed SubRip file. Stdout is a JSON object with `tags` (chosen exclusively from `asset/tags.txt`), `themes`, `content_negative` and `content_positive` as lists of `{category, rating, description}` objects (only ratings medium / medium-high / high), and the `prompt` string sent to Gemini.
 
